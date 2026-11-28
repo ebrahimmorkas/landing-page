@@ -80,20 +80,22 @@ const decodeRefreshToken = (token) => {
 };
 
 // Finds the session for an incoming refresh token - as its current token, or
-// as the token it just rotated away from (inside the grace window).
+// as the token it just rotated away from (inside the grace window). One query:
+// each $or branch uses its own index (tokenHash / previousTokenHash).
 const findSessionForToken = async (decoded, incomingHash, vendorId) => {
     try {
-        const base = { userId: decoded.userId, vendorId, status: STATUS.ACTIVE };
+        const session = await RefreshToken.findOne({
+            userId: decoded.userId,
+            vendorId,
+            status: STATUS.ACTIVE,
+            $or: [
+                { tokenHash: incomingHash },
+                { previousTokenHash: incomingHash, previousTokenExpiresAt: { $gt: new Date() } }
+            ]
+        }).select('tokenHash previousTokenHash rotatedAt expiresAt').lean();
 
-        const current = await RefreshToken.findOne({ ...base, tokenHash: incomingHash });
-        if (current) return { session: current, isCurrentToken: true };
-
-        const previous = await RefreshToken.findOne({
-            ...base,
-            previousTokenHash: incomingHash,
-            previousTokenExpiresAt: { $gt: new Date() }
-        });
-        return { session: previous, isCurrentToken: false };
+        if (!session) return { session: null, isCurrentToken: false };
+        return { session, isCurrentToken: session.tokenHash === incomingHash };
     } catch (error) {
         throw error;
     }

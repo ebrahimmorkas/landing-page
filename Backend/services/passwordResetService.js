@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const User = require('../models/User');
 const PasswordResetOtp = require('../models/PasswordResetOtp');
 const sessionService = require('./sessionService');
+const userService = require('./userService');
 const featureAccessService = require('./featureAccessService');
 const notificationService = require('./notificationService');
 const logger = require('../utils/logger');
@@ -106,9 +107,12 @@ const resetPassword = async ({ email, otp, newPassword }, vendorId, vendorConfig
             { _id: user._id },
             { $set: { password: await hashPassword(newPassword), passwordChangedAt: new Date(), ...audit.updateAudit(user._id) } }
         );
-        await PasswordResetOtp.deleteOne({ _id: record._id });
         // Every existing login (possibly the attacker's) ends now.
-        await sessionService.revokeAllSessions(user._id);
+        await Promise.all([
+            PasswordResetOtp.deleteOne({ _id: record._id }),
+            sessionService.revokeAllSessions(user._id),
+            userService.clearAuthUserCache(vendorId, user._id)
+        ]);
 
         logger.logInfo(1, 0, 'Password reset', { vendorId, userId: user._id });
         return common.returnResult(true, 200, 'Your password has been reset. Please log in with your new password.');

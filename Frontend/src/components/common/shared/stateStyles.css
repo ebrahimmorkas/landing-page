@@ -1,0 +1,23 @@
+/*
+ * State styles driven by CSS variables, set by styleProps.js.
+ * `!important` is deliberate: the matching base colors (bgColor, textColor,
+ * borderColor) are applied as inline styles, and an inline style beats any
+ * non-important rule, so without it a hover/focus color could never show.
+ */
+.ui-hover-bg:not(:disabled):hover {
+  background-color: var(--ui-hover-bg) !important;
+}
+.ui-hover-text:not(:disabled):hover {
+  color: var(--ui-hover-text) !important;
+}
+.ui-hover-border:not(:disabled):hover {
+  border-color: var(--ui-hover-border) !important;
+}
+.ui-focus:focus,
+.ui-focus:focus-within {
+  --tw-ring-color: var(--ui-focus) !important;
+  border-color: var(--ui-focus) !important;
+}
+.ui-placeholder::placeholder {
+  color: var(--ui-placeholder) !important;
+}

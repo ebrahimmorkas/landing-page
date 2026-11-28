@@ -4,7 +4,7 @@ const mongoose = require('mongoose');
 // Filled in by utils/logger.js from the request context (body/params/query
 // are redacted there before they get here).
 const requestSnapshotFields = {
-    // Optional on purpose: platform-level routes (e.g. website master) and
+    // Optional on purpose: process-level crashes and
     // background jobs have no vendor, and they must still be recorded.
     vendorId: {
         type: mongoose.Types.ObjectId,
@@ -75,4 +75,27 @@ const requestSnapshotFields = {
     }
 };
 
-module.exports = { requestSnapshotFields };
+// ErrorLog and AccessDenied records are deleted by MongoDB (TTL index) this
+// many days after they were created, so the collections can't grow forever.
+// LOG_RETENTION_DAYS in .env (default 90). After changing it, run
+// `npm run sync-indexes` - MongoDB keeps the old TTL until the index is rebuilt.
+const DEFAULT_LOG_RETENTION_DAYS = 90;
+
+const getLogRetentionSeconds = () => {
+    try {
+        const days = Number.parseInt(process.env.LOG_RETENTION_DAYS, 10);
+        return (Number.isInteger(days) && days > 0 ? days : DEFAULT_LOG_RETENTION_DAYS) * 24 * 60 * 60;
+    } catch (error) {
+        throw error;
+    }
+};
+
+const addLogRetentionIndex = (schema) => {
+    try {
+        schema.index({ createdAt: 1 }, { expireAfterSeconds: getLogRetentionSeconds() });
+    } catch (error) {
+        throw error;
+    }
+};
+
+module.exports = { requestSnapshotFields, addLogRetentionIndex };

@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const { vendorIdField, auditFields } = require('./common/baseFields');
 const { USER_ROLES, USER_ROLE_VALUES } = require('../constants/authConstants');
-const { STATUS } = require('../constants/statusConstants');
+const { NOT_DELETED_STATUSES } = require('../constants/statusConstants');
 
 // Every account on a vendor's website, scoped by vendorId (the same email can
 // exist on two different vendors' websites).
@@ -77,7 +77,7 @@ const userSchema = new mongoose.Schema({
 
 // Email / phone are unique per vendor among non-deleted accounts (a deleted
 // account's email can register again).
-const NOT_DELETED = { status: { $in: [STATUS.ACTIVE, STATUS.INACTIVE] } };
+const NOT_DELETED = { status: { $in: NOT_DELETED_STATUSES } };
 userSchema.index({ vendorId: 1, email: 1 }, { unique: true, partialFilterExpression: NOT_DELETED });
 userSchema.index(
     { vendorId: 1, phone: 1 },

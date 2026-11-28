@@ -1,13 +1,13 @@
 const userManagementService = require('../services/userManagementService');
 const logger = require('../utils/logger');
 const common = require('../utils/common');
-const { getVendorConfig } = require('../middlewares/loadVendorConfig');
+const { getVendorConfig } = require('../middlewares/ensureVendorDataCached');
 
 const listAdminUsers = async (req, res) => {
     try {
         const vendorId = req.vendorId;
-        const result = await userManagementService.listAdminUsers(vendorId);
-        return common.sendResult(res, result, result.meta.users);
+        const result = await userManagementService.listAdminUsers(vendorId, req.query);
+        return common.sendResult(res, result, { users: result.meta.users, pagination: result.meta.pagination });
     } catch (error) {
         logger.logException('Exception in userManagementController.listAdminUsers', { vendorId: req.vendorId, error });
     }

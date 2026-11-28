@@ -1,7 +1,9 @@
 const websiteMasterService = require('./websiteMasterService');
 const companyMasterService = require('./companyMasterService');
+const companySettingsService = require('./companySettingsService');
+const redisService = require('./redisService');
 const { MODULES } = require('../constants/moduleConstants');
-const { STATUS } = require('../constants/statusConstants');
+const common = require('../utils/common');
 
 // Loads the two switch documents for a vendor (both cached).
 const loadVendorConfig = async (vendorId) => {
@@ -16,16 +18,27 @@ const loadVendorConfig = async (vendorId) => {
     }
 };
 
-// A feature is ON only when it is ON in BOTH WebsiteMaster (platform-wide)
-// and the vendor's CompanyMaster, and both documents are active.
-// A null flag means "always on".
+// Everything ensureVendorDataCached puts on req, in ONE Redis round trip
+// (MGET). Only the entries missing from the cache are read from MongoDB.
+const loadVendorData = async (vendorId) => {
+    try {
+        const [websiteMaster, companyMaster, companySettings] = await redisService.mgetOrSet([
+            websiteMasterService.cacheEntry(),
+            companyMasterService.cacheEntry(vendorId),
+            companySettingsService.cacheEntry(vendorId)
+        ]);
+        return { websiteMaster, companyMaster, companySettings };
+    } catch (error) {
+        throw error;
+    }
+};
+
+// Boolean form of common.checkFeatureOnOrOff (the single source of the rule:
+// ON in BOTH WebsiteMaster and the vendor's CompanyMaster, both active;
+// a null flag means "always on").
 const isFeatureOn = (flag, websiteMaster, companyMaster) => {
     try {
-        if (!flag) return true;
-        return websiteMaster?.status === STATUS.ACTIVE
-            && companyMaster?.status === STATUS.ACTIVE
-            && websiteMaster[flag] === true
-            && companyMaster[flag] === true;
+        return common.checkFeatureOnOrOff(flag, websiteMaster, companyMaster).isSuccess;
     } catch (error) {
         throw error;
     }
@@ -51,6 +64,7 @@ const isModuleProvided = (moduleCode, websiteMaster, companyMaster) => {
 
 module.exports = {
     loadVendorConfig,
+    loadVendorData,
     isFeatureOn,
     getProvidedModules,
     isModuleProvided

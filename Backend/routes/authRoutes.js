@@ -10,7 +10,7 @@ const validate = require('../middlewares/validate');
 const authenticate = require('../middlewares/authenticate');
 const router = express.Router();
 
-// Mounted in server.js behind vendorDetection + loadVendorConfig, so every
+// Mounted in server.js behind vendorDetection + ensureVendorDataCached, so every
 // route here works on the vendor of the request's domain.
 
 // One login for everyone (owner, admin users, website visitors).

@@ -3,7 +3,7 @@ const passwordResetService = require('../services/passwordResetService');
 const logger = require('../utils/logger');
 const common = require('../utils/common');
 const { setAuthCookies, clearAuthCookies } = require('../utils/cookieOptions');
-const { getVendorConfig } = require('../middlewares/loadVendorConfig');
+const { getVendorConfig } = require('../middlewares/ensureVendorDataCached');
 const { COOKIE_NAMES } = require('../constants/authConstants');
 
 // Stored on the session, so the user can later see "logged in on Chrome, IP x".

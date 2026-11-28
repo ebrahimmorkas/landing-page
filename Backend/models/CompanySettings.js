@@ -13,11 +13,24 @@ const companySettingsSchema = new mongoose.Schema({
         trim: true,
         maxlength: 150
     },
-    // Public URL of the logo. Becomes an uploaded asset once uploads exist.
+    // The logo: a MediaAsset image of module 'companyLogo' (uploaded through
+    // /api/media/image/companyLogo). Reads populate it with the image's url.
     companyLogo: {
-        type: String,
-        trim: true,
+        type: mongoose.Types.ObjectId,
+        ref: 'MediaAsset',
         default: null
+    },
+    // The vendor's own switch: show announcements on the website. Only has
+    // an effect while the Announcement feature is ON in both masters.
+    showAnnouncements: {
+        type: Boolean,
+        default: true
+    },
+    // The vendor's own switch: show banners on the website. Only has an
+    // effect while the Banner feature is ON in both masters.
+    showBanners: {
+        type: Boolean,
+        default: true
     },
 
     ...auditFields

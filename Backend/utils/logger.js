@@ -15,7 +15,7 @@ function getModel(name) {
 // Matched against whole key names (case-insensitive). Deliberately not a bare
 // substring match on short words: /pin|card/ also hit "shippingAddress",
 // "discardReason", "pincode" etc. and redacted harmless data.
-const SENSITIVE_KEY_PATTERN = /^(password|passwd|pwd|newPassword|oldPassword|confirmPassword|currentPassword|pin|otp|cvv|cvc|secret|clientSecret|apiKey|api_key|authorization|cookie|set-cookie|cardNumber|card_number)$|token$|secret$|password$/i;
+const SENSITIVE_KEY_PATTERN = /^(password|passwd|pwd|newPassword|oldPassword|confirmPassword|currentPassword|pin|otp|cvv|cvc|secret|clientSecret|apiKey|api_key|privateKey|accessKeyId|secretAccessKey|credentials|authorization|cookie|set-cookie|cardNumber|card_number)$|token$|secret$|password$/i;
 
 const MAX_REDACT_DEPTH = 8;
 
@@ -178,6 +178,12 @@ function logInfo(success, failure, message, meta = {}) {
     logger.info(withRequestId(redact(meta)), message);
 }
 
+// Per-request / per-cache-hit detail. Debug level only - not written unless
+// LOG_LEVEL=debug, and never saved to the database.
+function logDebug(message, meta = {}) {
+    logger.debug(withRequestId(redact(meta)), message);
+}
+
 function writeLog(level, message, data, error, additionalData) {
     if (error) {
         logger[level](withRequestId({
@@ -276,6 +282,7 @@ function logFatal(message, error) {
 }
 
 module.exports = {
+    logDebug,
     logInfo,
     logException,
     logWarning,

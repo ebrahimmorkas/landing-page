@@ -1,6 +1,7 @@
 const Joi = require('joi');
 const { STATUS } = require('../../constants/statusConstants');
 const { PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH } = require('../../constants/authConstants');
+const { PAGINATION } = require('../../constants/paginationConstants');
 
 const objectId = () => {
     try {
@@ -27,6 +28,14 @@ const changeStatusSchema = Joi.object({
     status: Joi.string().valid(STATUS.ACTIVE, STATUS.INACTIVE).required().label('Status')
 });
 
+// ?page=&limit= on every list route. Spread into a module's own query schema
+// when it has more filters: Joi.object({ ...paginationFields, search }).
+const paginationFields = {
+    page: Joi.number().integer().min(1).max(100000).default(PAGINATION.DEFAULT_PAGE).label('Page'),
+    limit: Joi.number().integer().min(1).max(PAGINATION.MAX_PAGE_SIZE).default(PAGINATION.DEFAULT_PAGE_SIZE).label('Page size')
+};
+const paginationQuerySchema = Joi.object(paginationFields);
+
 // Shared field rules for accounts.
 const personName = Joi.string().trim().min(2).max(100).label('Name');
 const email = Joi.string().trim().lowercase().email().max(254).label('Email');
@@ -36,10 +45,13 @@ const password = Joi.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH).
 
 module.exports = {
     objectId,
+    idParamSchema,
     vendorIdParamSchema,
     roleIdParamSchema,
     userIdParamSchema,
     changeStatusSchema,
+    paginationFields,
+    paginationQuerySchema,
     personName,
     email,
     phone,

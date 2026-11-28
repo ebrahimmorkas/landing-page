@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const { vendorIdField, auditFields } = require('./common/baseFields');
 const { MODULE_CODES } = require('../constants/moduleConstants');
-const { STATUS } = require('../constants/statusConstants');
+const { NOT_DELETED_STATUSES } = require('../constants/statusConstants');
 
 // The CRUD rights a role grants on one module.
 const modulePermissionSchema = new mongoose.Schema({
@@ -54,7 +54,10 @@ const roleMasterSchema = new mongoose.Schema({
 
 roleMasterSchema.index(
     { vendorId: 1, nameKey: 1 },
-    { unique: true, partialFilterExpression: { status: { $in: [STATUS.ACTIVE, STATUS.INACTIVE] } } }
+    { unique: true, partialFilterExpression: { status: { $in: NOT_DELETED_STATUSES } } }
 );
+
+// The role list (newest first) and the role lookups.
+roleMasterSchema.index({ vendorId: 1, status: 1, createdAt: -1 });
 
 module.exports = mongoose.model('RoleMaster', roleMasterSchema);

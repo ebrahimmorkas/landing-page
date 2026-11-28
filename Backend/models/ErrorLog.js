@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 const { auditFields } = require('./common/baseFields');
-const { requestSnapshotFields } = require('./common/requestSnapshotFields');
+const { requestSnapshotFields, addLogRetentionIndex } = require('./common/requestSnapshotFields');
 
 // Every exception the backend catches, written only by utils/logger.js:
 //   - logException() -> severity ERROR: the request failed and the frontend
@@ -43,5 +43,7 @@ const errorLogSchema = new mongoose.Schema({
 
 errorLogSchema.index({ vendorId: 1, createdAt: -1 });
 errorLogSchema.index({ vendorId: 1, resolutionStatus: 1 });
+// Deleted automatically after LOG_RETENTION_DAYS.
+addLogRetentionIndex(errorLogSchema);
 
 module.exports = mongoose.model('ErrorLog', errorLogSchema);

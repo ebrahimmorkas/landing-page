@@ -10,7 +10,7 @@ const { USER_ROLES } = require('../constants/authConstants');
 const { MODULES, ACTIONS } = require('../constants/moduleConstants');
 const router = express.Router();
 
-// Mounted behind vendorDetection + loadVendorConfig (server.js).
+// Mounted behind vendorDetection + ensureVendorDataCached (server.js).
 
 // Public - what the landing page shows. No login needed.
 router.get('/public', companySettingsController.getPublicCompanySettings);

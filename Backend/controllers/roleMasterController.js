@@ -1,7 +1,7 @@
 const roleMasterService = require('../services/roleMasterService');
 const logger = require('../utils/logger');
 const common = require('../utils/common');
-const { getVendorConfig } = require('../middlewares/loadVendorConfig');
+const { getVendorConfig } = require('../middlewares/ensureVendorDataCached');
 
 const getAssignableModules = async (req, res) => {
     try {
@@ -15,8 +15,8 @@ const getAssignableModules = async (req, res) => {
 const listRoles = async (req, res) => {
     try {
         const vendorId = req.vendorId;
-        const result = await roleMasterService.listRoles(vendorId);
-        return common.sendResult(res, result, result.meta.roles);
+        const result = await roleMasterService.listRoles(vendorId, req.query);
+        return common.sendResult(res, result, { roles: result.meta.roles, pagination: result.meta.pagination });
     } catch (error) {
         logger.logException('Exception in roleMasterController.listRoles', { vendorId: req.vendorId, error });
     }

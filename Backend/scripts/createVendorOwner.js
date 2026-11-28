@@ -13,6 +13,7 @@ const mongoose = require('mongoose');
 const Vendor = require('../models/Vendor');
 const User = require('../models/User');
 const audit = require('../utils/audit');
+const common = require('../utils/common');
 const { hashPassword } = require('../utils/password');
 const { normalizeDomain } = require('../utils/domain');
 const { USER_ROLES, PASSWORD_MIN_LENGTH } = require('../constants/authConstants');
@@ -67,7 +68,7 @@ const main = async () => {
         console.log(`Owner created for ${vendor.name} (${domain}): ${owner.email} - userId ${owner._id}`);
         await mongoose.disconnect();
     } catch (error) {
-        if (error?.code === 11000) {
+        if (common.isDuplicateKeyError(error)) {
             console.error('An account with this email or phone already exists for this vendor.');
         } else {
             console.error('Failed to create the owner:', error);

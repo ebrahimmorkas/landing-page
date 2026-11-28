@@ -1,0 +1,23 @@
+# Dependencies and builds (Backend/ and Frontend/ have their own .gitignore too)
+node_modules/
+dist/
+
+# Environment files - never commit real secrets
+.env
+.env.*
+!.env.example
+
+# Logs
+logs/
+*.log
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# OS / editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/*
+!.vscode/extensions.json

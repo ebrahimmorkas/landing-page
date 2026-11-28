@@ -5,7 +5,7 @@ const common = require('../utils/common');
 // Factory: the logged-in user must hold `action` on `moduleCode`.
 //   owner      -> any action on any module provided to the vendor
 //   admin user -> what their Role Master role grants
-// Runs after loadVendorConfig + authenticate.
+// Runs after ensureVendorDataCached + authenticate.
 //   router.delete('/:id', checkPermission(MODULES.BANNER.code, ACTIONS.DELETE), ...)
 const checkPermission = (moduleCode, action) => {
     try {

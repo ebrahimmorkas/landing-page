@@ -7,7 +7,12 @@ const STATUS = Object.freeze({
 
 const STATUS_VALUES = Object.freeze(Object.values(STATUS));
 
+// Every status except DELETED. Used by audit.notDeleted() and by the
+// partialFilterExpression of every partial index, which must be identical.
+const NOT_DELETED_STATUSES = Object.freeze([STATUS.ACTIVE, STATUS.INACTIVE]);
+
 module.exports = {
     STATUS,
-    STATUS_VALUES
+    STATUS_VALUES,
+    NOT_DELETED_STATUSES
 };

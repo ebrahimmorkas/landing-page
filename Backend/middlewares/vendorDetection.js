@@ -43,7 +43,8 @@ const vendorDetection = async (req, res, next) => {
 
         const vendor = await vendorService.fetchVendorByDomain(domain);
         if (!vendor) {
-            logger.logInfo(0, 1, 'No vendor for domain', { domain, hostname: req.hostname });
+            // Debug only: bots trigger this on every request with a random Host.
+            logger.logDebug('No vendor for domain', { domain, hostname: req.hostname });
             return common.sendError(res, 404, 'Website not found. Please check the address.');
         }
 

@@ -6,24 +6,35 @@
   "scripts": {
     "start": "node server.js",
     "dev": "nodemon server.js",
-    "create-owner": "node scripts/createVendorOwner.js"
+    "create-owner": "node scripts/createVendorOwner.js",
+    "clear-cache": "node scripts/clearCache.js",
+    "storage-credentials": "node scripts/manageVendorStorageCredentials.js",
+    "sync-indexes": "node scripts/syncIndexes.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1177.0",
+    "@imagekit/nodejs": "^7.15.0",
     "bcryptjs": "^3.0.3",
+    "cloudinary": "^2.11.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
+    "file-type": "^22.3.0",
     "joi": "^18.3.2",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.12.2",
+    "multer": "^2.5.0",
     "pino": "^10.4.0",
     "pino-pretty": "^13.2.0",
-    "redis": "^6.4.0"
+    "pino-roll": "^4.0.0",
+    "redis": "^6.4.0",
+    "sanitize-html": "^2.18.2",
+    "sharp": "^0.35.5"
   },
   "devDependencies": {
     "nodemon": "^3.1.14"

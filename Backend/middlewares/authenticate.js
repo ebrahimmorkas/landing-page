@@ -1,4 +1,5 @@
-const User = require('../models/User');
+const mongoose = require('mongoose');
+const userService = require('../services/userService');
 const logger = require('../utils/logger');
 const common = require('../utils/common');
 const { verifyAccessToken, isTokenError } = require('../utils/token');
@@ -42,9 +43,11 @@ const resolveUser = async (req) => {
             return { failure: 'INVALID_TOKEN' };
         }
 
-        // Loaded fresh on every request, so deactivating a user or changing
-        // their role takes effect immediately - not when the token expires.
-        const user = await User.findOne({ _id: decoded.userId, vendorId: req.vendorId, status: { $ne: STATUS.DELETED } }).lean();
+        // Only the needed fields, cached in Redis. Every change to an account
+        // clears its cached copy (userService.clearAuthUserCache), so
+        // deactivating a user or changing their role still takes effect
+        // immediately - not when the token expires.
+        const user = await userService.fetchAuthUser(req.vendorId, decoded.userId);
         if (!user) return { failure: 'NOT_FOUND' };
         if (user.status === STATUS.INACTIVE) return { failure: 'INACTIVE', userId: user._id };
 
@@ -53,15 +56,19 @@ const resolveUser = async (req) => {
             return { failure: 'INVALID_TOKEN' };
         }
 
+        // A cached copy comes back from Redis as plain JSON (ids as strings) -
+        // always hand downstream code real ObjectIds.
         return {
             user: {
-                _id: user._id,
-                vendorId: user.vendorId,
+                _id: new mongoose.Types.ObjectId(String(user._id)),
+                vendorId: req.vendorId,
                 role: user.role,
                 isOwner: !!user.isOwner,
-                roleId: user.roleId || null,
+                roleId: user.roleId ? new mongoose.Types.ObjectId(String(user.roleId)) : null,
                 name: user.name,
-                email: user.email
+                email: user.email,
+                phone: user.phone || null,
+                lastLoginAt: user.lastLoginAt || null
             }
         };
     } catch (error) {

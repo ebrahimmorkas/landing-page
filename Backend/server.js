@@ -6,21 +6,23 @@ const cors = require('cors');
 const cookieParser = require('cookie-parser');
 const mongoose = require('mongoose');
 const connectDB = require('./config/dbConfig');
+const storageConfig = require('./config/storageConfig');
 const { connectRedis, closeRedis } = require('./config/redisConfig');
 const logger = require('./utils/logger');
+const { sweepStaleTempFiles } = require('./utils/tempUploads');
 // Middlewares
 const { requestContext } = require('./middlewares/requestContext');
 const vendorDetection = require('./middlewares/vendorDetection');
-const loadVendorConfig = require('./middlewares/loadVendorConfig');
+const ensureVendorDataCached = require('./middlewares/ensureVendorDataCached');
 const { errorHandler, notFoundHandler } = require('./middlewares/errorHandler');
 // Routes
-const vendorRoutes = require('./routes/vendorRoutes');
-const websiteMasterRoutes = require('./routes/websiteMasterRoutes');
-const companyMasterRoutes = require('./routes/companyMasterRoutes');
 const authRoutes = require('./routes/authRoutes');
 const roleMasterRoutes = require('./routes/roleMasterRoutes');
 const userManagementRoutes = require('./routes/userManagementRoutes');
 const companySettingsRoutes = require('./routes/companySettingsRoutes');
+const mediaRoutes = require('./routes/mediaRoutes');
+const announcementRoutes = require('./routes/announcementRoutes');
+const bannerRoutes = require('./routes/bannerRoutes');
 
 const app = express();
 
@@ -34,6 +36,25 @@ app.use(cors({
 app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
 
+// Images, videos and files stored with the 'local' provider. File names are
+// random and never reused, so browsers may cache them for a year. Videos can
+// be streamed (Range requests are supported).
+const setStaticFileHeaders = (res) => {
+    try {
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+    } catch (error) {
+        logger.logWarning('Could not set static file headers', { error });
+    }
+};
+app.use(storageConfig.local.route, express.static(storageConfig.local.basePath, {
+    index: false,
+    dotfiles: 'deny',
+    redirect: false,
+    maxAge: '365d',
+    immutable: true,
+    setHeaders: setStaticFileHeaders
+}));
+
 app.get('/api/health', (req, res) => {
     try {
         res.json({ success: true, message: 'OK' });
@@ -42,22 +63,19 @@ app.get('/api/health', (req, res) => {
     }
 });
 
-// Platform-owner routes (vendors, website master, company master). They have
-// no login, and the platform owner manages this data directly in MongoDB, so
-// they are OFF unless ENABLE_PLATFORM_ROUTES=1 - never enable on a public server.
-if (process.env.ENABLE_PLATFORM_ROUTES === '1') {
-    app.use('/api/vendors', vendorRoutes);
-    app.use('/api/website-master', websiteMasterRoutes);
-    app.use('/api/company-master', companyMasterRoutes);
-}
+// There are no platform-owner routes: Vendor, WebsiteMaster and CompanyMaster
+// are managed directly in MongoDB.
 
 // Vendor website routes - the vendor comes from the request's domain, and its
 // switches are loaded before any route runs.
-const vendorScope = [vendorDetection, loadVendorConfig];
+const vendorScope = [vendorDetection, ensureVendorDataCached];
 app.use('/api/auth', ...vendorScope, authRoutes);
 app.use('/api/roles', ...vendorScope, roleMasterRoutes);
 app.use('/api/users', ...vendorScope, userManagementRoutes);
 app.use('/api/company-settings', ...vendorScope, companySettingsRoutes);
+app.use('/api/media', ...vendorScope, mediaRoutes);
+app.use('/api/announcements', ...vendorScope, announcementRoutes);
+app.use('/api/banners', ...vendorScope, bannerRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
@@ -107,8 +125,11 @@ const shutdown = async (server, signal) => {
 const start = async () => {
     try {
         await connectDB();
+        // Not awaited: startup never waits on disk cleanup.
+        sweepStaleTempFiles();
         if (process.env.IS_REDIS_SERVER_ON === '1') {
-            await connectRedis();
+            // Returns at once; the app uses MongoDB until Redis is ready.
+            connectRedis();
         }
 
         const server = app.listen(PORT, () => {

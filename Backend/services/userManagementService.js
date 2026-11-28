@@ -1,6 +1,7 @@
 const User = require('../models/User');
 const RoleMaster = require('../models/RoleMaster');
 const sessionService = require('./sessionService');
+const userService = require('./userService');
 const permissionService = require('./permissionService');
 const logger = require('../utils/logger');
 const common = require('../utils/common');
@@ -16,30 +17,25 @@ const { STATUS } = require('../constants/statusConstants');
 const EMAIL_OR_PHONE_TAKEN = 'An account with this email or phone number already exists.';
 const ADMIN_USER_FIELDS = '-password';
 
-const isDuplicateKeyError = (error) => {
-    try {
-        return error?.code === 11000;
-    } catch (err) {
-        throw err;
-    }
-};
-
-const adminUserFilter = (vendorId) => {
-    try {
-        return { vendorId, role: USER_ROLES.VENDOR, isOwner: { $ne: true }, ...audit.notDeleted() };
-    } catch (error) {
-        throw error;
-    }
+// Options for the generic helpers in utils/common.js: only the vendor's
+// admin users (never the owner or website visitors), never the password.
+const ADMIN_USER_OPTIONS = {
+    label: 'User',
+    key: 'user',
+    filter: { role: USER_ROLES.VENDOR, isOwner: { $ne: true } },
+    select: ADMIN_USER_FIELDS,
+    duplicateMessage: EMAIL_OR_PHONE_TAKEN
 };
 
 // The role must be an ACTIVE role of this vendor, and a non-owner can only
 // assign a role that grants no more than they have.
 const validateAssignableRole = async (vendorId, roleId, actor, vendorConfig) => {
     try {
-        const role = await RoleMaster.findOne({ _id: roleId, vendorId, status: STATUS.ACTIVE }).lean();
-        if (!role) {
+        const roleResult = await common.getByID(RoleMaster, roleId, vendorId, { key: 'role', filter: { status: STATUS.ACTIVE } });
+        if (!roleResult.isSuccess) {
             return common.returnResult(false, 400, 'The selected role does not exist or is inactive.');
         }
+        const { role } = roleResult.meta;
 
         if (!actor.isOwner) {
             const held = await permissionService.getEffectivePermissions(actor, vendorConfig.websiteMaster, vendorConfig.companyMaster);
@@ -65,14 +61,15 @@ const isSelf = (actor, userId) => {
     }
 };
 
-const listAdminUsers = async (vendorId) => {
+// One page of the vendor's admin users, newest first.
+const listAdminUsers = async (vendorId, { page, limit } = {}) => {
     try {
-        const users = await User.find(adminUserFilter(vendorId))
-            .select(ADMIN_USER_FIELDS)
-            .populate('roleId', 'name status')
-            .sort({ createdAt: -1 })
-            .lean();
-        return common.returnResult(true, 200, 'Users fetched successfully', { users });
+        return await common.getAll(User, ADMIN_USER_OPTIONS.filter, vendorId, {
+            ...ADMIN_USER_OPTIONS,
+            page,
+            limit,
+            populate: { path: 'roleId', select: 'name status' }
+        });
     } catch (error) {
         throw error;
     }
@@ -80,14 +77,10 @@ const listAdminUsers = async (vendorId) => {
 
 const getAdminUser = async (vendorId, userId) => {
     try {
-        const user = await User.findOne({ _id: userId, ...adminUserFilter(vendorId) })
-            .select(ADMIN_USER_FIELDS)
-            .populate('roleId', 'name status')
-            .lean();
-        if (!user) {
-            return common.returnResult(false, 404, 'User not found');
-        }
-        return common.returnResult(true, 200, 'User fetched successfully', { user });
+        return await common.getByID(User, userId, vendorId, {
+            ...ADMIN_USER_OPTIONS,
+            populate: { path: 'roleId', select: 'name status' }
+        });
     } catch (error) {
         throw error;
     }
@@ -123,20 +116,7 @@ const createAdminUser = async ({ name, email, phone, password, roleId }, vendorI
         const { password: _omit, ...user } = created.toObject();
         return common.returnResult(true, 201, 'User created successfully', { user });
     } catch (error) {
-        if (isDuplicateKeyError(error)) return common.returnResult(false, 409, EMAIL_OR_PHONE_TAKEN);
-        throw error;
-    }
-};
-
-// Applies $set to one of the vendor's admin users.
-const applyUpdate = async (vendorId, userId, set) => {
-    try {
-        return await User.findOneAndUpdate(
-            { _id: userId, ...adminUserFilter(vendorId) },
-            { $set: set },
-            { returnDocument: 'after', runValidators: true }
-        ).select(ADMIN_USER_FIELDS).lean();
-    } catch (error) {
+        if (common.isDuplicateKeyError(error)) return common.returnResult(false, 409, EMAIL_OR_PHONE_TAKEN);
         throw error;
     }
 };
@@ -147,7 +127,7 @@ const updateAdminUser = async (vendorId, userId, data, actor, vendorConfig) => {
             return common.returnResult(false, 403, 'You cannot change your own role or password here.', { reason: 'SELF_CHANGE' });
         }
 
-        const set = { ...audit.updateAudit(actor._id) };
+        const set = {};
         if (data.name !== undefined) set.name = data.name;
         if (data.phone !== undefined) set.phone = data.phone || null;
         if (data.roleId !== undefined) {
@@ -160,17 +140,17 @@ const updateAdminUser = async (vendorId, userId, data, actor, vendorConfig) => {
             set.passwordChangedAt = new Date();
         }
 
-        const updated = await applyUpdate(vendorId, userId, set);
-        if (!updated) {
-            return common.returnResult(false, 404, 'User not found');
-        }
-        // A new password ends every existing login of that user.
-        if (data.password !== undefined) await sessionService.revokeAllSessions(userId);
+        const result = await common.updateById(User, userId, set, actor._id, vendorId, ADMIN_USER_OPTIONS);
+        if (!result.isSuccess) return result;
+        await Promise.all([
+            userService.clearAuthUserCache(vendorId, userId),
+            // A new password ends every existing login of that user.
+            data.password !== undefined ? sessionService.revokeAllSessions(userId) : null
+        ]);
 
         logger.logInfo(1, 0, 'Admin user updated', { vendorId, userId });
-        return common.returnResult(true, 200, 'User updated successfully', { user: updated });
+        return result;
     } catch (error) {
-        if (isDuplicateKeyError(error)) return common.returnResult(false, 409, EMAIL_OR_PHONE_TAKEN);
         throw error;
     }
 };
@@ -181,14 +161,16 @@ const changeAdminUserStatus = async (vendorId, userId, status, actor) => {
             return common.returnResult(false, 403, 'You cannot change the status of your own account.', { reason: 'SELF_CHANGE' });
         }
 
-        const updated = await applyUpdate(vendorId, userId, audit.statusChangeAudit(status, actor._id));
-        if (!updated) {
-            return common.returnResult(false, 404, 'User not found');
-        }
-        if (status === STATUS.INACTIVE) await sessionService.revokeAllSessions(userId);
+        const changeStatus = status === STATUS.ACTIVE ? common.setActiveStatusToTrue : common.setActiveStatusToFalse;
+        const result = await changeStatus(User, userId, actor._id, vendorId, ADMIN_USER_OPTIONS);
+        if (!result.isSuccess) return result;
+        await Promise.all([
+            userService.clearAuthUserCache(vendorId, userId),
+            status === STATUS.INACTIVE ? sessionService.revokeAllSessions(userId) : null
+        ]);
 
         logger.logInfo(1, 0, 'Admin user status changed', { vendorId, userId, status });
-        return common.returnResult(true, 200, 'User status updated successfully', { user: updated });
+        return result;
     } catch (error) {
         throw error;
     }
@@ -200,11 +182,12 @@ const deleteAdminUser = async (vendorId, userId, actor) => {
             return common.returnResult(false, 403, 'You cannot delete your own account.', { reason: 'SELF_CHANGE' });
         }
 
-        const updated = await applyUpdate(vendorId, userId, audit.deleteAudit(actor._id));
-        if (!updated) {
-            return common.returnResult(false, 404, 'User not found');
-        }
-        await sessionService.revokeAllSessions(userId);
+        const result = await common.softDelete(User, userId, actor._id, vendorId, ADMIN_USER_OPTIONS);
+        if (!result.isSuccess) return result;
+        await Promise.all([
+            userService.clearAuthUserCache(vendorId, userId),
+            sessionService.revokeAllSessions(userId)
+        ]);
 
         logger.logInfo(1, 0, 'Admin user deleted', { vendorId, userId });
         return common.returnResult(true, 200, 'User deleted successfully');

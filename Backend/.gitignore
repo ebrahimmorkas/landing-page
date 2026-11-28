@@ -1,6 +1,11 @@
-﻿node_modules
+node_modules
 .env
 
 logs/
 .env.*
 !.env.example
+
+# Images stored with the local provider
+uploads/
+# Real storage credentials for scripts/manageVendorStorageCredentials.js
+seeds/private/

@@ -6,16 +6,11 @@ const logger = require('../utils/logger');
 const common = require('../utils/common');
 const audit = require('../utils/audit');
 const { ACTION_VALUES } = require('../constants/moduleConstants');
+const { STATUS } = require('../constants/statusConstants');
 
 const ROLE_NAME_TAKEN = 'A role with this name already exists.';
-
-const isDuplicateKeyError = (error) => {
-    try {
-        return error?.code === 11000;
-    } catch (err) {
-        throw err;
-    }
-};
+// Labels for the generic helpers in utils/common.js ("Role not found", result.meta.role).
+const ROLE_OPTIONS = { label: 'Role', key: 'role', duplicateMessage: ROLE_NAME_TAKEN };
 
 // Keeps only modules that grant at least one action, one entry per module.
 const normalizePermissions = (permissions = []) => {
@@ -68,14 +63,6 @@ const isOwnRole = (actor, roleId) => {
     }
 };
 
-const findRole = async (vendorId, roleId) => {
-    try {
-        return await RoleMaster.findOne({ _id: roleId, vendorId, ...audit.notDeleted() }).lean();
-    } catch (error) {
-        throw error;
-    }
-};
-
 // The modules (and actions) the role form can offer.
 const getAssignableModules = async ({ websiteMaster, companyMaster }) => {
     try {
@@ -87,10 +74,10 @@ const getAssignableModules = async ({ websiteMaster, companyMaster }) => {
     }
 };
 
-const listRoles = async (vendorId) => {
+// One page of the vendor's roles, newest first.
+const listRoles = async (vendorId, { page, limit } = {}) => {
     try {
-        const roles = await RoleMaster.find({ vendorId, ...audit.notDeleted() }).sort({ createdAt: -1 }).lean();
-        return common.returnResult(true, 200, 'Roles fetched successfully', { roles });
+        return await common.getAll(RoleMaster, {}, vendorId, { ...ROLE_OPTIONS, page, limit });
     } catch (error) {
         throw error;
     }
@@ -98,11 +85,7 @@ const listRoles = async (vendorId) => {
 
 const getRole = async (vendorId, roleId) => {
     try {
-        const role = await findRole(vendorId, roleId);
-        if (!role) {
-            return common.returnResult(false, 404, 'Role not found');
-        }
-        return common.returnResult(true, 200, 'Role fetched successfully', { role });
+        return await common.getByID(RoleMaster, roleId, vendorId, ROLE_OPTIONS);
     } catch (error) {
         throw error;
     }
@@ -126,21 +109,16 @@ const createRole = async ({ name, description, permissions }, vendorId, actor, v
         logger.logInfo(1, 0, 'Role created', { vendorId, roleId: role._id });
         return common.returnResult(true, 201, 'Role created successfully', { role: role.toObject() });
     } catch (error) {
-        if (isDuplicateKeyError(error)) return common.returnResult(false, 409, ROLE_NAME_TAKEN);
+        if (common.isDuplicateKeyError(error)) return common.returnResult(false, 409, ROLE_NAME_TAKEN);
         throw error;
     }
 };
 
-// Applies $set to a non-deleted role and clears its permission cache.
-const applyUpdate = async (vendorId, roleId, set) => {
+// Every change to a role must drop its cached permissions.
+const clearCacheOnSuccess = async (result, vendorId, roleId) => {
     try {
-        const updated = await RoleMaster.findOneAndUpdate(
-            { _id: roleId, vendorId, ...audit.notDeleted() },
-            { $set: set },
-            { returnDocument: 'after', runValidators: true }
-        ).lean();
-        if (updated) await permissionService.clearRoleCache(vendorId, roleId);
-        return updated;
+        if (result.isSuccess) await permissionService.clearRoleCache(vendorId, roleId);
+        return result;
     } catch (error) {
         throw error;
     }
@@ -152,7 +130,7 @@ const updateRole = async (vendorId, roleId, data, actor, vendorConfig) => {
             return common.returnResult(false, 403, 'You cannot change your own role.', { reason: 'OWN_ROLE_CHANGE', roleId });
         }
 
-        const set = { ...audit.updateAudit(actor._id) };
+        const set = {};
         if (data.name !== undefined) {
             set.name = data.name;
             set.nameKey = data.name.toLowerCase();
@@ -164,15 +142,11 @@ const updateRole = async (vendorId, roleId, data, actor, vendorConfig) => {
             if (!check.isSuccess) return check;
         }
 
-        const updated = await applyUpdate(vendorId, roleId, set);
-        if (!updated) {
-            return common.returnResult(false, 404, 'Role not found');
-        }
-
-        logger.logInfo(1, 0, 'Role updated', { vendorId, roleId });
-        return common.returnResult(true, 200, 'Role updated successfully', { role: updated });
+        const result = await common.updateById(RoleMaster, roleId, set, actor._id, vendorId, ROLE_OPTIONS);
+        await clearCacheOnSuccess(result, vendorId, roleId);
+        if (result.isSuccess) logger.logInfo(1, 0, 'Role updated', { vendorId, roleId });
+        return result;
     } catch (error) {
-        if (isDuplicateKeyError(error)) return common.returnResult(false, 409, ROLE_NAME_TAKEN);
         throw error;
     }
 };
@@ -183,13 +157,11 @@ const changeRoleStatus = async (vendorId, roleId, status, actor) => {
             return common.returnResult(false, 403, 'You cannot change your own role.', { reason: 'OWN_ROLE_CHANGE', roleId });
         }
 
-        const updated = await applyUpdate(vendorId, roleId, audit.statusChangeAudit(status, actor._id));
-        if (!updated) {
-            return common.returnResult(false, 404, 'Role not found');
-        }
-
-        logger.logInfo(1, 0, 'Role status changed', { vendorId, roleId, status });
-        return common.returnResult(true, 200, 'Role status updated successfully', { role: updated });
+        const changeStatus = status === STATUS.ACTIVE ? common.setActiveStatusToTrue : common.setActiveStatusToFalse;
+        const result = await changeStatus(RoleMaster, roleId, actor._id, vendorId, ROLE_OPTIONS);
+        await clearCacheOnSuccess(result, vendorId, roleId);
+        if (result.isSuccess) logger.logInfo(1, 0, 'Role status changed', { vendorId, roleId, status });
+        return result;
     } catch (error) {
         throw error;
     }
@@ -207,20 +179,18 @@ const deleteRole = async (vendorId, roleId, actor) => {
             return common.returnResult(false, 409, `This role is assigned to ${assignedCount} user(s). Assign them another role first.`);
         }
 
-        const updated = await applyUpdate(vendorId, roleId, audit.deleteAudit(actor._id));
-        if (!updated) {
-            return common.returnResult(false, 404, 'Role not found');
-        }
+        const result = await common.softDelete(RoleMaster, roleId, actor._id, vendorId, ROLE_OPTIONS);
+        await clearCacheOnSuccess(result, vendorId, roleId);
+        if (!result.isSuccess) return result;
 
         logger.logInfo(1, 0, 'Role deleted', { vendorId, roleId });
-        return common.returnResult(true, 200, 'Role deleted successfully');
+        return common.returnResult(true, 200, result.message);
     } catch (error) {
         throw error;
     }
 };
 
 module.exports = {
-    findRole,
     getAssignableModules,
     listRoles,
     getRole,

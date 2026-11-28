@@ -1,4 +1,4 @@
-const { STATUS } = require('../constants/statusConstants');
+const { STATUS, NOT_DELETED_STATUSES } = require('../constants/statusConstants');
 
 // The user performing the action (set by the authenticate middleware), or
 // null when there is no logged-in user (e.g. a visitor registering).
@@ -58,10 +58,13 @@ const deleteAudit = (actorId) => {
     }
 };
 
-// Query filter for "every record that isn't soft-deleted".
+// Query filter for "every record that isn't soft-deleted". Written as $in (not
+// $ne: 'D') on purpose: it is the exact condition of the partial indexes
+// (partialFilterExpression: { status: { $in: ['A', 'I'] } }), and MongoDB only
+// uses a partial index when the query contains that same condition.
 const notDeleted = () => {
     try {
-        return { status: { $ne: STATUS.DELETED } };
+        return { status: { $in: NOT_DELETED_STATUSES } };
     } catch (error) {
         throw error;
     }

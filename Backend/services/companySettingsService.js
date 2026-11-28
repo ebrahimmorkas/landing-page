@@ -1,12 +1,23 @@
 const CompanySettings = require('../models/CompanySettings');
 const redisService = require('./redisService');
+const mediaService = require('./mediaService');
 const redisKeys = require('../utils/redisKeys');
 const logger = require('../utils/logger');
 const common = require('../utils/common');
 const audit = require('../utils/audit');
 const { STATUS } = require('../constants/statusConstants');
+const { MEDIA_TYPES, IMAGE_MODULES } = require('../constants/mediaConstants');
 
 const CACHE_TTL_SECONDS = 3600;
+// companyLogo is a MediaAsset (image) id; reads replace it with the image's public
+// fields (null when the image is gone). Cached together with the settings.
+const LOGO_POPULATE = {
+    path: 'companyLogo',
+    select: '_id url width height',
+    match: { status: STATUS.ACTIVE }
+};
+const OPTIONS = { label: 'Company settings', key: 'companySettings', populate: LOGO_POPULATE };
+const LOGO_MODULE = IMAGE_MODULES.companyLogo.key;
 
 // Fields the public landing page may see. Audit fields (who changed what)
 // stay admin-only.
@@ -15,7 +26,17 @@ const PUBLIC_FIELDS = ['companyName', 'companyLogo'];
 // The vendor's non-deleted document from the DB (no cache).
 const findCompanySettings = async (vendorId) => {
     try {
-        return await CompanySettings.findOne({ vendorId, ...audit.notDeleted() }).lean();
+        return await CompanySettings.findOne({ vendorId, ...audit.notDeleted() }).populate(LOGO_POPULATE).lean();
+    } catch (error) {
+        throw error;
+    }
+};
+
+// What to cache and how - shared by fetchCompanySettingsByVendorId and the
+// single MGET in featureAccessService.loadVendorData.
+const cacheEntry = (vendorId) => {
+    try {
+        return { key: redisKeys.companySettings(vendorId), fetch: () => findCompanySettings(vendorId), ttl: CACHE_TTL_SECONDS };
     } catch (error) {
         throw error;
     }
@@ -52,6 +73,59 @@ const pickPublicFields = (settings) => {
     }
 };
 
+// The vendor's company settings are cleared from the cache by these hooks
+// when their logo image changes (called by mediaService).
+const onLogoImageReplaced = async (vendorId) => {
+    try {
+        await clearCache(vendorId);
+    } catch (error) {
+        throw error;
+    }
+};
+
+// The logo image was deleted: the settings stop pointing to it.
+const onLogoImageDeleted = async (vendorId, imageId, actorId) => {
+    try {
+        const outcome = await CompanySettings.updateOne(
+            { vendorId, companyLogo: imageId, ...audit.notDeleted() },
+            { $set: { companyLogo: null, ...audit.updateAudit(actorId) } }
+        );
+        if (outcome.modifiedCount > 0) await clearCache(vendorId);
+    } catch (error) {
+        throw error;
+    }
+};
+
+// A logo must be one of the vendor's active companyLogo images. null/undefined = OK.
+const checkLogo = async (vendorId, imageId) => {
+    try {
+        if (imageId === undefined || imageId === null) return common.returnResult(true, 200, 'No logo to check');
+        const isValid = await mediaService.isActiveModuleMedia(vendorId, MEDIA_TYPES.IMAGE, LOGO_MODULE, imageId);
+        return isValid
+            ? common.returnResult(true, 200, 'Logo is valid')
+            : common.returnResult(false, 400, 'The company logo image was not found. Upload it first.');
+    } catch (error) {
+        throw error;
+    }
+};
+
+// The previous logo is no longer used: remove its file and record. The
+// settings are already saved, so a failure here is only logged.
+const deleteReplacedLogo = async (vendorId, imageId, actorId) => {
+    try {
+        try {
+            const result = await mediaService.deleteMedia({ vendorId, mediaType: MEDIA_TYPES.IMAGE, moduleKey: LOGO_MODULE, mediaId: imageId, actorId });
+            if (!result.isSuccess && result.statusCode !== 404) {
+                logger.logWarning('Previous company logo could not be deleted', { vendorId, imageId, message: result.message });
+            }
+        } catch (deleteError) {
+            logger.logWarning('Previous company logo could not be deleted', { vendorId, imageId, error: deleteError });
+        }
+    } catch (error) {
+        throw error;
+    }
+};
+
 // Landing page read: only ACTIVE settings, only public fields.
 const getPublicCompanySettings = async (vendorId) => {
     try {
@@ -81,20 +155,24 @@ const getCompanySettings = async (vendorId) => {
 };
 
 // The vendor's CompanyMaster being active is already guaranteed by the
-// loadVendorConfig middleware on every company-settings route.
+// ensureVendorDataCached middleware on every company-settings route.
 const createCompanySettings = async (vendorId, data, actorId) => {
     try {
-        const existing = await findCompanySettings(vendorId);
+        const [existing, logoCheck] = await Promise.all([
+            CompanySettings.exists({ vendorId, ...audit.notDeleted() }),
+            checkLogo(vendorId, data.companyLogo)
+        ]);
         if (existing) {
             return common.returnResult(false, 409, 'Company settings already exist. Update them instead.');
         }
+        if (!logoCheck.isSuccess) return logoCheck;
 
         const created = await CompanySettings.create({
             ...data,
             vendorId,
             ...audit.createAudit(actorId)
         });
-        await clearCache(vendorId);
+        await Promise.all([clearCache(vendorId), created.populate(LOGO_POPULATE)]);
 
         logger.logInfo(1, 0, 'Company settings created', { vendorId });
         return common.returnResult(true, 201, 'Company settings created successfully', { companySettings: created.toObject() });
@@ -103,18 +181,12 @@ const createCompanySettings = async (vendorId, data, actorId) => {
     }
 };
 
-// Shared by update / status change / delete: applies $set to the vendor's
-// non-deleted document and clears its cache.
-const applyUpdate = async (vendorId, set) => {
+// The vendor has one document, so the generic helpers in utils/common.js
+// find it by { vendorId } instead of an id. Every change clears the cache.
+const clearCacheOnSuccess = async (result, vendorId) => {
     try {
-        const updated = await CompanySettings.findOneAndUpdate(
-            { vendorId, ...audit.notDeleted() },
-            { $set: set },
-            { returnDocument: 'after', runValidators: true }
-        ).lean();
-
-        if (updated) await clearCache(vendorId);
-        return updated;
+        if (result.isSuccess) await clearCache(vendorId);
+        return result;
     } catch (error) {
         throw error;
     }
@@ -122,13 +194,23 @@ const applyUpdate = async (vendorId, set) => {
 
 const updateCompanySettings = async (vendorId, data, actorId) => {
     try {
-        const updated = await applyUpdate(vendorId, { ...data, ...audit.updateAudit(actorId) });
-        if (!updated) {
-            return common.returnResult(false, 404, 'Company settings not found');
+        const isLogoSent = data.companyLogo !== undefined;
+        const [previous, logoCheck] = await Promise.all([
+            isLogoSent ? CompanySettings.findOne({ vendorId, ...audit.notDeleted() }).select('companyLogo').lean() : null,
+            checkLogo(vendorId, data.companyLogo)
+        ]);
+        if (!logoCheck.isSuccess) return logoCheck;
+
+        const result = await clearCacheOnSuccess(await common.updateById(CompanySettings, {}, data, actorId, vendorId, OPTIONS), vendorId);
+        if (!result.isSuccess) return result;
+
+        const previousLogo = previous?.companyLogo || null;
+        if (previousLogo && String(previousLogo) !== String(data.companyLogo || '')) {
+            await deleteReplacedLogo(vendorId, previousLogo, actorId);
         }
 
         logger.logInfo(1, 0, 'Company settings updated', { vendorId });
-        return common.returnResult(true, 200, 'Company settings updated successfully', { companySettings: updated });
+        return result;
     } catch (error) {
         throw error;
     }
@@ -136,13 +218,12 @@ const updateCompanySettings = async (vendorId, data, actorId) => {
 
 const changeCompanySettingsStatus = async (vendorId, status, actorId) => {
     try {
-        const updated = await applyUpdate(vendorId, audit.statusChangeAudit(status, actorId));
-        if (!updated) {
-            return common.returnResult(false, 404, 'Company settings not found');
-        }
+        const changeStatus = status === STATUS.ACTIVE ? common.setActiveStatusToTrue : common.setActiveStatusToFalse;
+        const result = await clearCacheOnSuccess(await changeStatus(CompanySettings, {}, actorId, vendorId, OPTIONS), vendorId);
+        if (!result.isSuccess) return result;
 
         logger.logInfo(1, 0, 'Company settings status changed', { vendorId, status });
-        return common.returnResult(true, 200, 'Company settings status updated successfully', { companySettings: updated });
+        return result;
     } catch (error) {
         throw error;
     }
@@ -150,10 +231,8 @@ const changeCompanySettingsStatus = async (vendorId, status, actorId) => {
 
 const deleteCompanySettings = async (vendorId, actorId) => {
     try {
-        const updated = await applyUpdate(vendorId, audit.deleteAudit(actorId));
-        if (!updated) {
-            return common.returnResult(false, 404, 'Company settings not found');
-        }
+        const result = await clearCacheOnSuccess(await common.softDelete(CompanySettings, {}, actorId, vendorId, OPTIONS), vendorId);
+        if (!result.isSuccess) return result;
 
         logger.logInfo(1, 0, 'Company settings deleted', { vendorId });
         return common.returnResult(true, 200, 'Company settings deleted successfully');
@@ -163,11 +242,14 @@ const deleteCompanySettings = async (vendorId, actorId) => {
 };
 
 module.exports = {
+    cacheEntry,
     fetchCompanySettingsByVendorId,
     getPublicCompanySettings,
     getCompanySettings,
     createCompanySettings,
     updateCompanySettings,
     changeCompanySettingsStatus,
-    deleteCompanySettings
+    deleteCompanySettings,
+    onLogoImageReplaced,
+    onLogoImageDeleted
 };

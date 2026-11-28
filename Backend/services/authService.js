@@ -1,5 +1,6 @@
 const User = require('../models/User');
 const sessionService = require('./sessionService');
+const userService = require('./userService');
 const featureAccessService = require('./featureAccessService');
 const permissionService = require('./permissionService');
 const logger = require('../utils/logger');
@@ -45,41 +46,35 @@ const toPublicUser = (user) => {
     }
 };
 
-const recordLogin = async (userId) => {
+const recordLogin = async (user) => {
     try {
-        await User.updateOne({ _id: userId }, { $set: { lastLoginAt: new Date() } });
+        await User.updateOne({ _id: user._id }, { $set: { lastLoginAt: new Date() } });
+        await userService.clearAuthUserCache(user.vendorId, user._id);
     } catch (error) {
         throw error;
     }
 };
 
 // Conditional update, so a renewal inside the interval costs no write.
-const recordSessionRenewal = async (userId) => {
+const recordSessionRenewal = async (user) => {
     try {
         const touchBefore = new Date(Date.now() - LAST_LOGIN_TOUCH_INTERVAL_MS);
-        await User.updateOne(
-            { _id: userId, $or: [{ lastLoginAt: null }, { lastLoginAt: { $lt: touchBefore } }] },
+        const outcome = await User.updateOne(
+            { _id: user._id, $or: [{ lastLoginAt: null }, { lastLoginAt: { $lt: touchBefore } }] },
             { $set: { lastLoginAt: new Date() } }
         );
+        if (outcome.modifiedCount > 0) await userService.clearAuthUserCache(user.vendorId, user._id);
     } catch (error) {
         throw error;
     }
 };
 
 // Best-effort: failing to record last login must never fail a login.
-const safelyRecord = async (recordFn, userId) => {
+const safelyRecord = async (recordFn, user) => {
     try {
-        await recordFn(userId);
+        await recordFn(user);
     } catch (error) {
-        logger.logWarning('Could not record last login', { userId, error });
-    }
-};
-
-const isDuplicateKeyError = (error) => {
-    try {
-        return error?.code === 11000;
-    } catch (err) {
-        throw err;
+        logger.logWarning('Could not record last login', { userId: user._id, error });
     }
 };
 
@@ -116,7 +111,7 @@ const registerUser = async ({ name, email, phone, password }, vendorId, deviceMe
         return common.returnResult(true, 201, 'Account created successfully', { user: toPublicUser(user), ...tokens });
     } catch (error) {
         // Two sign-ups for the same email at the same moment.
-        if (isDuplicateKeyError(error)) {
+        if (common.isDuplicateKeyError(error)) {
             return common.returnResult(false, 409, 'An account with this email or phone number already exists.');
         }
         throw error;
@@ -150,7 +145,7 @@ const login = async ({ identifier, password }, vendorId, deviceMeta, { websiteMa
             return common.returnResult(false, 403, VISITOR_LOGIN_OFF, { reason: 'LOGIN_FEATURE_OFF', userId: user._id });
         }
 
-        await safelyRecord(recordLogin, user._id);
+        await safelyRecord(recordLogin, user);
         const tokens = await sessionService.issueSession(user, deviceMeta);
 
         logger.logInfo(1, 0, 'User logged in', { vendorId, userId: user._id, role: user.role });
@@ -171,7 +166,7 @@ const refresh = async (incomingRefreshToken, vendorId, deviceMeta, { websiteMast
         if (!result.isSuccess) return result;
 
         const { user, accessToken, refreshToken } = result.meta;
-        await safelyRecord(recordSessionRenewal, user._id);
+        await safelyRecord(recordSessionRenewal, user);
 
         return common.returnResult(true, 200, 'Session renewed', { user: toPublicUser(user), accessToken, refreshToken });
     } catch (error) {
@@ -199,21 +194,20 @@ const logoutAllDevices = async (userId) => {
 };
 
 // The logged-in account + what it may do (for the admin panel menu).
-const getCurrentUser = async (reqUser, { websiteMaster, companyMaster }) => {
+// `user` is req.user - authenticate has just loaded it, so it isn't read again.
+// permissions only lists modules provided to the vendor (feature ON in both
+// WebsiteMaster and CompanyMaster), so the menu never shows a switched-off module.
+const getCurrentUser = async (user, { websiteMaster, companyMaster }) => {
     try {
-        const user = await User.findOne({ _id: reqUser._id, vendorId: reqUser.vendorId, ...audit.notDeleted() }).lean();
-        if (!user) {
-            return common.returnResult(false, 401, 'Please log in.');
-        }
-
-        const permissions = await permissionService.getEffectivePermissions(reqUser, websiteMaster, companyMaster);
-        let roleName = null;
-        if (user.role === USER_ROLES.VENDOR && !user.isOwner && user.roleId) {
-            roleName = (await permissionService.fetchRole(user.vendorId, user.roleId))?.name || null;
-        }
+        const isStaff = user.role === USER_ROLES.VENDOR && !user.isOwner && !!user.roleId;
+        // Both cached; the role is the same one getEffectivePermissions reads.
+        const [permissions, role] = await Promise.all([
+            permissionService.getEffectivePermissions(user, websiteMaster, companyMaster),
+            isStaff ? permissionService.fetchRole(user.vendorId, user.roleId) : null
+        ]);
 
         return common.returnResult(true, 200, 'Current user fetched successfully', {
-            user: { ...toPublicUser(user), roleName, lastLoginAt: user.lastLoginAt },
+            user: { ...toPublicUser(user), roleName: role?.name || null, lastLoginAt: user.lastLoginAt },
             permissions
         });
     } catch (error) {
