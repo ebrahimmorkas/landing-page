@@ -72,6 +72,12 @@ const companyMasterSchema = new mongoose.Schema({
         min: 0.1,
         default: null
     },
+    // Largest page content image (Hero, Card...) this vendor may upload.
+    sizeOfImageUploadAllowedInPageContent: {
+        type: Number,
+        min: 0.1,
+        default: null
+    },
 
     // =========================================================================
     // Announcements

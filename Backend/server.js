@@ -23,6 +23,8 @@ const companySettingsRoutes = require('./routes/companySettingsRoutes');
 const mediaRoutes = require('./routes/mediaRoutes');
 const announcementRoutes = require('./routes/announcementRoutes');
 const bannerRoutes = require('./routes/bannerRoutes');
+const pageContentRoutes = require('./routes/pageContentRoutes');
+const siteRoutes = require('./routes/siteRoutes');
 
 const app = express();
 
@@ -76,6 +78,8 @@ app.use('/api/company-settings', ...vendorScope, companySettingsRoutes);
 app.use('/api/media', ...vendorScope, mediaRoutes);
 app.use('/api/announcements', ...vendorScope, announcementRoutes);
 app.use('/api/banners', ...vendorScope, bannerRoutes);
+app.use('/api/page-content', ...vendorScope, pageContentRoutes);
+app.use('/api/site', ...vendorScope, siteRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

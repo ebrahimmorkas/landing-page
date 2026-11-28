@@ -35,7 +35,7 @@ createRoot(document.getElementById('root')).render(
                 </Suspense>
               }
             />
-            {/* The vendor's public website (not built yet). */}
+            {/* The vendor's public website (src/site/). */}
             <Route path="*" element={<App />} />
           </Routes>
         </BrowserRouter>

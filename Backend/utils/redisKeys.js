@@ -17,7 +17,11 @@ const redisKeys = {
     authUser: key((vendorId, userId) => `auth-user:${vendorId}:${userId}`),
     // The vendor's active announcements, for the public website.
     publicAnnouncements: key((vendorId) => `announcements-public:${vendorId}`),
-    publicBanners: key((vendorId) => `banners-public:${vendorId}`)
+    publicBanners: key((vendorId) => `banners-public:${vendorId}`),
+    // The vendor's layout (set with `npm run apply-layout`).
+    layoutMaster: key((vendorId) => `layout-master:${vendorId}`),
+    // The vendor's active page content with its images, for the public website.
+    publicPageContent: key((vendorId) => `page-content-public:${vendorId}`)
 };
 
 module.exports = redisKeys;

@@ -76,6 +76,7 @@ What one vendor has paid for. **One non-deleted document per vendor.** Managed d
 | sizeOfImageUploadAllowedInCompanyLogo | Number (min 0.1) | | null | Largest company logo image this vendor may upload, in MB. null = up to `WebsiteMaster.maxImageSizeMB`, and never above it. A module's size field is named by `sizeField` in its entry in `constants/mediaConstants.js`; add one such field per module that needs its own limit. |
 | sizeOfImageUploadAllowedInBanner | Number (min 0.1) | | null | Largest banner image this vendor may upload, in MB. null = up to `WebsiteMaster.maxImageSizeMB`, and never above it. |
 | sizeOfVideoUploadAllowedInBanner | Number (min 0.1) | | null | Largest banner video this vendor may upload, in MB. null = up to `WebsiteMaster.maxVideoSizeMB`, and never above it. |
+| sizeOfImageUploadAllowedInPageContent | Number (min 0.1) | | null | Largest page content image (Hero background, Card image; module `pageContentImage`) this vendor may upload, in MB. null = up to `WebsiteMaster.maxImageSizeMB`, and never above it. |
 | numberOfAnnouncementsAllowed | Number (whole, 0-10000) | | 5 | How many announcements the vendor may have. Visible and hidden ones count; deleted ones don't. At the limit, creating another returns 409. |
 | numberOfBannersAllowed | Number (whole, 0-10000) | | 5 | How many banners the vendor may have, image and video together. Visible and hidden ones count (also video banners hidden because video is off); deleted ones don't. At the limit, creating another returns 409. |
 | isVideoUploadAllowedInBanner | Boolean | | false | true = a banner may show a video instead of an image (the `bannerVideo` media module's `enabledField`). Turned off later = the vendor's video banners are not shown on the website; the admin panel shows them as inactive and they can only be deleted. |
@@ -92,8 +93,65 @@ Set by the vendor in the admin panel: company details and how their landing page
 | companyName | String (trim, max 150) | ✔ | — | Company name shown on the landing page. |
 | showAnnouncements | Boolean | | true | The vendor's own switch: false = the website shows no announcements (`GET /api/announcements/public` returns an empty list), even with the feature on. A missing settings document counts as true. |
 | showBanners | Boolean | | true | The vendor's own switch: false = the website shows no banners (`GET /api/banners/public` returns an empty list), even with the feature on. A missing settings document counts as true. |
-| companyLogo | ObjectId -> MediaAsset | | null | The logo: an active MediaAsset image of module `companyLogo`, uploaded with `POST /api/media/image/companyLogo`. Reads replace it with `{ _id, url, width, height }` (null if the image is gone). Changing it deletes the previous logo image; deleting the image sets this back to null. |
-| *(auditFields)* | | | | Status must be A for the public landing page to show the settings (`GET /api/company-settings/public` returns 404 otherwise). |
+| companyLogo | ObjectId -> MediaAsset | | null | The logo: an active MediaAsset image of module `companyLogo`, uploaded with `POST /api/media/image/companyLogo`. Reads replace it with `{ _id, url, width, height }` (null if the image is gone). Changing it deletes the previous logo image; deleting the image sets this back to null. Shown by the website's Navbar, Sidebar and Footer. |
+| phone | String (trim, max 16: digits with an optional leading +, 7-15 digits) | | null | Contact phone, shown by the Footer and Contact details components (a `tel:` link). null = not shown. |
+| email | String (trim, lowercase, max 254, email) | | null | Contact email (a `mailto:` link). null = not shown. |
+| whatsapp | String (same format as phone) | | null | WhatsApp number; the website links it to `https://wa.me/<digits>`. null = not shown. |
+| address | String (trim, max 300) | | null | Postal address, line breaks kept. null = not shown. |
+| openingHours | String (trim, max 200) | | null | Free text, e.g. "Mon-Sat 9:00-18:00". null = not shown. |
+| copyrightText | String (trim, max 150) | | null | The footer's copyright line. null = "© <year> <companyName>". |
+| socialLinks | Object `{ facebook, instagram, x, linkedin, youtube }` (each an https URL, max 300, or null) | | {} | The vendor's social pages, shown as icons in the footer. Keys = `SOCIAL_NETWORKS` (`constants/companySettingsConstants.js`). Replaced as a whole on update. |
+| *(auditFields)* | | | | Status must be A for the public landing page to show the settings (`GET /api/company-settings/public` returns 404 otherwise; `GET /api/site/public` returns `companySettings: null`). |
+
+Public fields (`GET /api/company-settings/public`, `GET /api/site/public`): companyName, companyLogo, phone, email, whatsapp, address, openingHours, copyrightText, socialLinks. The display switches and audit fields stay admin-only.
+
+## LayoutMaster
+How one vendor's website looks: theme, the shell shown on every page, the pages and the link menus. **Set by the platform owner only, with `npm run apply-layout`** (`scripts/applyLayout.js`; file format in `Backend/layouts/README.md`), which checks the whole layout first (`utils/layoutValidator.js`). No routes write it. **One non-deleted document per vendor** (unique partial index `vendorId_1_layout_unique`). Cached in Redis (`layout-master:<vendorId>`, 1 hour; apply-layout clears it). No active layout = the website shows "Coming soon".
+
+| Field | Type | Req | Default | Meaning |
+|---|---|---|---|---|
+| vendorId | ObjectId | ✔ | — | The vendor this layout belongs to. |
+| schemaVersion | Number | ✔ | 1 | Version of this structure (`LAYOUT_SCHEMA_VERSION`). Bumped when old layouts must be migrated (re-applied). |
+| template | String (max 50) | | null | The template the layout file extended (`Backend/layouts/templates/<name>.json`). For reference only. |
+| theme.colors | Object (Mixed): colour name -> hex | ✔ | — | Every theme colour: `primary` (buttons, links), `onPrimary` (text on primary), `background` (page), `surface` (cards, navbar, sidebar, footer), `text`, `textMuted`, `heading`, `border` — plus up to 10 extra named colours (e.g. `accent1`) for nodes to use. Missing ones are filled from `DEFAULT_THEME` by apply-layout. |
+| theme.fonts.heading / theme.fonts.body | String (one of `FONT_FAMILIES`) | ✔ | — | Fonts of headings / everything else, loaded from Google Fonts by the website. |
+| shell | Object (Mixed): a node tree | ✔ | — | Shown on every page (Navbar, Sidebar, Footer...). Contains exactly one `outlet` node: where the current page's tree is shown. |
+| pages | [Page] (1-20) | ✔ | [] | The website's pages, in the file's order. One must have the path `/`. |
+| pages[].key | String (`/^[a-z][a-zA-Z0-9]{0,29}$/`) | ✔ | — | Name of the page in layout files (e.g. `about`). Unique. |
+| pages[].path | String (`/`, `/about`, `/services/web-design`) | ✔ | — | URL of the page. Unique. Any other URL shows "Page not found" inside the shell. |
+| pages[].title | String (max 70) | ✔ | — | Browser tab / search result title ("title &#124; companyName"). |
+| pages[].description | String (max 160) | | '' | Search result description (`<meta name="description">`). |
+| pages[].hideShell | [String] (shell node ids, unique) | | [] | Shell nodes not shown on this page (e.g. `sidebar` on the contact page). |
+| pages[].tree | Object (Mixed): a node tree | ✔ | — | The page's own content. |
+| navigation.navbar / .sidebar / .footer | [{ label (max 40), href (max 500), newTab }] (max 15 each) | | [] | Link menus of the Navbar, Sidebar and Footer. `href` = a page / section of this layout (`/about`, `/about#team`, `#team` — checked to exist) or an `https:`, `http:`, `mailto:`, `tel:` address. |
+| *(auditFields)* | | | | Status A = shown. I = the website shows "Coming soon". |
+
+**Node** (inside `shell` and `pages[].tree`; at most 300 nodes in all, 8 levels deep, 24 children per row / column):
+
+| Field | Applies to | Meaning |
+|---|---|---|
+| id | every node | `/^[a-zA-Z][a-zA-Z0-9_-]{0,49}$/`, **unique across the shell and every page**. The element's HTML id (links `#id` scroll to it) and the key of its PageContent. |
+| type | every node | `row` (children side by side, stacked on phones), `column` (one below another), `component`, `outlet` (shell only, exactly once). |
+| component | component | `Navbar`, `Sidebar`, `Hero`, `Card`, `Footer`, `ContactDetails`, `BannerSlider`, `AnnouncementBar` (`LAYOUT_COMPONENTS`). Sidebar, Hero and Card have vendor content (PageContent). |
+| props | component | Owner-set options: Navbar `sticky` (Boolean); Hero `height` (`sm`, `md`, `lg`, `screen`). Others have none. |
+| children | row, column | 1-24 nodes. |
+| gap | row, column | Space between children: `none`, `sm`, `md` (default), `lg`, `xl`. |
+| padding | row, column | Space inside, around the children: `none` (default), `sm`, `md`, `lg`. |
+| contained | row, column | true = the children stay within a centred maximum width on wide screens. |
+| size | a child of a row | Width in the row: a share 1-12 (2 = twice as wide as 1) or a percentage (`"25%"`). Default: an equal share. Ignored on phones (rows stack). |
+| colors | any node | Colour overrides for the node and its children: `{ <theme colour>: <hex> or <another theme colour name> }`, e.g. `{ "surface": "accent1" }`. |
+
+## PageContent
+The vendor's content for one section (layout node) of their website, entered in the **Page Content** admin module. **One non-deleted document per node** (unique partial index `{ vendorId, nodeId }`). The website receives the active content of the nodes in its layout with `GET /api/site/public` (cached together: `page-content-public:<vendorId>`, cleared on every save / delete and when one of its images is replaced). A section without content is not shown on the website.
+
+| Field | Type | Req | Idx | Default | Meaning |
+|---|---|---|---|---|---|
+| vendorId | ObjectId | ✔ | ✔ | — | Vendor that owns the content. |
+| nodeId | String (max 50) | ✔ | ✔ (unique with vendorId, non-deleted) | — | The LayoutMaster node it belongs to. Content of a node no longer in the layout is kept but not shown (apply-layout lists it). |
+| component | String `Sidebar`, `Hero`, `Card` | ✔ | | — | The node's component when saved. Content saved for another component (the layout changed) counts as empty. |
+| data | Object (Mixed) | ✔ | | — | Per component (`pageContentValidations.js`; plain text only): **Hero** `{ heading (1-120), subheading (max 300), image, buttons: [{ label (max 40), href, newTab }] (max 2) }`; **Card** `{ title (1-80), description (max 400), image, button: { label, href, newTab } or null }`; **Sidebar** `{ text (1-500) }`. `image` = id of an active MediaAsset of module `pageContentImage`, or null. `href` as in LayoutMaster navigation; a page / section link must exist in the layout. |
+| mediaIds | [ObjectId] | | ✔ (with vendorId, non-deleted) | [] | Every image id inside `data`, so "is this image in use?" is one indexed query. An image in use can't be deleted on its own (409). Images a save stops using, and images of removed content, are deleted. |
+| *(auditFields)* | | | | | Only A and D. Removing content = soft delete. |
 
 ## MediaAsset
 One uploaded image, video or file. Not cached. Stored under `<encoded vendorId>/<images|videos|files>/<module folder>/<random name>.<format>`, so the raw vendorId and the original file name never appear in a URL.
@@ -105,7 +163,7 @@ One uploaded image, video or file. Not cached. Stored under `<encoded vendorId>/
 |---|---|---|---|---|---|
 | vendorId | ObjectId | ✔ | ✔ | — | Vendor that owns the upload. |
 | mediaType | String `image \| video \| file` | ✔ | ✔ (compound) | — | What it is. Decides the provider, limits and processing. |
-| module | String (a module key of its media type: image `companyLogo`, `bannerImage`; video `bannerVideo`) | ✔ | ✔ (compound) | — | Which part of the app it belongs to. Decides the permissions and limits. Must belong to `mediaType`. |
+| module | String (a module key of its media type: image `companyLogo`, `bannerImage`, `pageContentImage`; video `bannerVideo`) | ✔ | ✔ (compound) | — | Which part of the app it belongs to. Decides the permissions and limits. Must belong to `mediaType`. |
 | provider | String `cloudinary \| aws \| r2 \| imagekit \| local` | ✔ | | — | Provider holding the file. |
 | storageAccount | String | ✔ | | — | Which account of that provider holds it, without secrets: `cloudinary:<cloudName>`, `aws:<region>:<bucket>`, `r2:<accountId>:<bucket>`, `imagekit:<urlEndpoint>` or `local`. Deletes use the account that matches; if none matches any more, the file is left in storage (logged). |
 | url | String | ✔ | | — | Public URL. |

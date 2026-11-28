@@ -9,7 +9,8 @@
     "create-owner": "node scripts/createVendorOwner.js",
     "clear-cache": "node scripts/clearCache.js",
     "storage-credentials": "node scripts/manageVendorStorageCredentials.js",
-    "sync-indexes": "node scripts/syncIndexes.js"
+    "sync-indexes": "node scripts/syncIndexes.js",
+    "apply-layout": "node scripts/applyLayout.js"
   },
   "keywords": [],
   "author": "",

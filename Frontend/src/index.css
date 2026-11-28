@@ -1,1 +1,24 @@
 ﻿@import "tailwindcss";
+
+/*
+ * The vendor website's theme (src/site/theme.js sets the --site-* variables
+ * from the vendor's layout). Components use these classes, never fixed
+ * colours, so every vendor's site shows in its own colours:
+ *   bg-site-primary, text-site-on-primary, bg-site-background, bg-site-surface,
+ *   text-site-text, text-site-muted, text-site-heading, border-site-border,
+ *   font-site-heading, font-site-body
+ * A layout node can override any of them for itself and its children.
+ * `inline` so the classes read the variable at the element (overrides work).
+ */
+@theme inline {
+  --color-site-primary: var(--site-primary);
+  --color-site-on-primary: var(--site-on-primary);
+  --color-site-background: var(--site-background);
+  --color-site-surface: var(--site-surface);
+  --color-site-text: var(--site-text);
+  --color-site-muted: var(--site-text-muted);
+  --color-site-heading: var(--site-heading);
+  --color-site-border: var(--site-border);
+  --font-site-heading: var(--site-font-heading);
+  --font-site-body: var(--site-font-body);
+}

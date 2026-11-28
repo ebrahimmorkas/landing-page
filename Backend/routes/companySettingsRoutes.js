@@ -25,6 +25,7 @@ const can = (action) => {
     }
 };
 
+router.get('/summary', ...admin, can(ACTIONS.VIEW), companySettingsController.getSummary);
 router.get('/', ...admin, can(ACTIONS.VIEW), companySettingsController.getCompanySettings);
 router.post('/', ...admin, can(ACTIONS.CREATE), validate(createCompanySettingsSchema, 'body'), companySettingsController.createCompanySettings);
 router.put('/', ...admin, can(ACTIONS.UPDATE), validate(updateCompanySettingsSchema, 'body'), companySettingsController.updateCompanySettings);

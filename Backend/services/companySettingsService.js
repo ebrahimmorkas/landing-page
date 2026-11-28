@@ -20,8 +20,11 @@ const OPTIONS = { label: 'Company settings', key: 'companySettings', populate: L
 const LOGO_MODULE = IMAGE_MODULES.companyLogo.key;
 
 // Fields the public landing page may see. Audit fields (who changed what)
-// stay admin-only.
-const PUBLIC_FIELDS = ['companyName', 'companyLogo'];
+// and the display switches stay admin-only.
+const PUBLIC_FIELDS = [
+    'companyName', 'companyLogo', 'phone', 'email', 'whatsapp',
+    'address', 'openingHours', 'copyrightText', 'socialLinks'
+];
 
 // The vendor's non-deleted document from the DB (no cache).
 const findCompanySettings = async (vendorId) => {
@@ -141,6 +144,31 @@ const getPublicCompanySettings = async (vendorId) => {
     }
 };
 
+// The public fields of ACTIVE settings, or null - for a caller that already
+// has the settings (e.g. req.companySettingsData), so nothing is read again.
+const toPublicCompanySettings = (settings) => {
+    try {
+        if (!settings || settings.status !== STATUS.ACTIVE) return null;
+        return pickPublicFields(settings);
+    } catch (error) {
+        throw error;
+    }
+};
+
+// Admin panel: what the Company Settings form needs besides the settings
+// themselves (the logo upload limits). Nothing is read from the database.
+const getSummary = (vendorConfig) => {
+    try {
+        const { websiteMaster, companyMaster } = vendorConfig;
+        const { maxSizeMB, allowedFormats } = mediaService.resolveMediaLimits(MEDIA_TYPES.IMAGE, LOGO_MODULE, websiteMaster, companyMaster);
+        return common.returnResult(true, 200, 'Company settings summary fetched successfully', {
+            summary: { logo: { maxSizeMB, allowedFormats } }
+        });
+    } catch (error) {
+        throw error;
+    }
+};
+
 // Admin read: the full document, active or inactive.
 const getCompanySettings = async (vendorId) => {
     try {
@@ -245,6 +273,8 @@ module.exports = {
     cacheEntry,
     fetchCompanySettingsByVendorId,
     getPublicCompanySettings,
+    toPublicCompanySettings,
+    getSummary,
     getCompanySettings,
     createCompanySettings,
     updateCompanySettings,

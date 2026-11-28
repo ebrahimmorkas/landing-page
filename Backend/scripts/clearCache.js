@@ -7,7 +7,8 @@
 //   npm run clear-cache -- --website-master              -> WebsiteMaster
 //   npm run clear-cache -- --vendor <vendorId>           -> that vendor's CompanyMaster, CompanySettings,
 //                                                           roles, logged-in accounts, public
-//                                                           announcements and domain lookups
+//                                                           announcements and banners, layout,
+//                                                           public page content and domain lookups
 //   npm run clear-cache -- --domain acme.com             -> one domain lookup
 // Options can be combined, e.g. --website-master --vendor <vendorId>.
 //
@@ -89,7 +90,9 @@ const collectKeys = async (client, args) => {
                 redisKeys.role('*', '*'),
                 redisKeys.authUser('*', '*'),
                 redisKeys.publicAnnouncements('*'),
-                redisKeys.publicBanners('*')
+                redisKeys.publicBanners('*'),
+                redisKeys.layoutMaster('*'),
+                redisKeys.publicPageContent('*')
             ]) {
                 add(await findKeys(client, pattern));
             }
@@ -103,7 +106,9 @@ const collectKeys = async (client, args) => {
                 redisKeys.companyMaster(args.vendor),
                 redisKeys.companySettings(args.vendor),
                 redisKeys.publicAnnouncements(args.vendor),
-                redisKeys.publicBanners(args.vendor)
+                redisKeys.publicBanners(args.vendor),
+                redisKeys.layoutMaster(args.vendor),
+                redisKeys.publicPageContent(args.vendor)
             ]);
             add(await findKeys(client, redisKeys.role(args.vendor, '*')));
             add(await findKeys(client, redisKeys.authUser(args.vendor, '*')));

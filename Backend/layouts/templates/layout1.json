@@ -1,0 +1,132 @@
+{
+    "theme": {
+        "colors": {
+            "primary": "#2563EB",
+            "onPrimary": "#FFFFFF",
+            "background": "#FFFFFF",
+            "surface": "#F8FAFC",
+            "text": "#334155",
+            "textMuted": "#64748B",
+            "heading": "#0F172A",
+            "border": "#E2E8F0"
+        },
+        "fonts": { "heading": "Poppins", "body": "Inter" }
+    },
+    "shell": {
+        "id": "page",
+        "type": "column",
+        "gap": "none",
+        "children": [
+            { "id": "announcements", "type": "component", "component": "AnnouncementBar" },
+            { "id": "navbar", "type": "component", "component": "Navbar", "props": { "sticky": true } },
+            {
+                "id": "main",
+                "type": "row",
+                "gap": "lg",
+                "padding": "md",
+                "contained": true,
+                "children": [
+                    { "id": "sidebar", "type": "component", "component": "Sidebar", "size": "20%" },
+                    {
+                        "id": "content",
+                        "type": "column",
+                        "gap": "lg",
+                        "children": [
+                            { "id": "outlet", "type": "outlet" },
+                            { "id": "footer", "type": "component", "component": "Footer" }
+                        ]
+                    }
+                ]
+            }
+        ]
+    },
+    "pages": {
+        "home": {
+            "path": "/",
+            "title": "Home",
+            "description": "",
+            "tree": {
+                "id": "home",
+                "type": "column",
+                "gap": "lg",
+                "children": [
+                    { "id": "banners", "type": "component", "component": "BannerSlider" },
+                    {
+                        "id": "homeTop",
+                        "type": "row",
+                        "gap": "lg",
+                        "children": [
+                            { "id": "hero1", "type": "component", "component": "Hero", "size": 2 },
+                            {
+                                "id": "homeMiddle",
+                                "type": "column",
+                                "gap": "lg",
+                                "size": 1,
+                                "children": [
+                                    { "id": "card1", "type": "component", "component": "Card" },
+                                    { "id": "hero2", "type": "component", "component": "Hero", "props": { "height": "sm" } }
+                                ]
+                            },
+                            { "id": "card3", "type": "component", "component": "Card", "size": 1 }
+                        ]
+                    }
+                ]
+            }
+        },
+        "about": {
+            "path": "/about",
+            "title": "About us",
+            "description": "",
+            "tree": {
+                "id": "about",
+                "type": "column",
+                "gap": "lg",
+                "children": [
+                    { "id": "aboutHero", "type": "component", "component": "Hero", "props": { "height": "sm" } },
+                    {
+                        "id": "aboutCards",
+                        "type": "row",
+                        "gap": "lg",
+                        "children": [
+                            { "id": "aboutCard1", "type": "component", "component": "Card" },
+                            { "id": "aboutCard2", "type": "component", "component": "Card" },
+                            { "id": "aboutCard3", "type": "component", "component": "Card" }
+                        ]
+                    }
+                ]
+            }
+        },
+        "contact": {
+            "path": "/contact",
+            "title": "Contact us",
+            "description": "",
+            "hideShell": ["sidebar"],
+            "tree": {
+                "id": "contact",
+                "type": "column",
+                "gap": "lg",
+                "children": [
+                    { "id": "contactHero", "type": "component", "component": "Hero", "props": { "height": "sm" } },
+                    { "id": "contactDetails", "type": "component", "component": "ContactDetails" }
+                ]
+            }
+        }
+    },
+    "navigation": {
+        "navbar": [
+            { "label": "Home", "href": "/" },
+            { "label": "About us", "href": "/about" },
+            { "label": "Contact us", "href": "/contact" }
+        ],
+        "sidebar": [
+            { "label": "Home", "href": "/" },
+            { "label": "Highlights", "href": "/#homeTop" },
+            { "label": "About us", "href": "/about" },
+            { "label": "Contact us", "href": "/contact" }
+        ],
+        "footer": [
+            { "label": "About us", "href": "/about" },
+            { "label": "Contact us", "href": "/contact" }
+        ]
+    }
+}

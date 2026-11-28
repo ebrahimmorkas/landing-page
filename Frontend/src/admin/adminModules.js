@@ -8,6 +8,20 @@ import { MODULE_CODES } from './constants';
 // To add a module: build its page, then add an entry here.
 export const ADMIN_MODULES = [
   {
+    code: MODULE_CODES.COMPANY_SETTINGS,
+    path: 'company-settings',
+    label: 'Company Settings',
+    icon: '🏢',
+    Page: lazy(() => import('./pages/companySettings/CompanySettingsPage')),
+  },
+  {
+    code: MODULE_CODES.PAGE_CONTENT,
+    path: 'page-content',
+    label: 'Page Content',
+    icon: '📝',
+    Page: lazy(() => import('./pages/pageContent/PageContentPage')),
+  },
+  {
     code: MODULE_CODES.ANNOUNCEMENTS,
     path: 'announcements',
     label: 'Announcements',

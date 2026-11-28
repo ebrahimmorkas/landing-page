@@ -7,6 +7,7 @@ export const MODULE_CODES = Object.freeze({
   USERS: 'USERS',
   ANNOUNCEMENTS: 'ANNOUNCEMENTS',
   BANNERS: 'BANNERS',
+  PAGE_CONTENT: 'PAGE_CONTENT',
 });
 
 // constants/moduleConstants.js -> ACTIONS

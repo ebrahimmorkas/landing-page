@@ -30,6 +30,14 @@ const MODULES = Object.freeze({
         code: 'BANNERS',
         label: 'Banners',
         featureFlag: FEATURE_FLAGS.BANNER
+    },
+    // The vendor fills in the content of the components the platform owner
+    // placed in their layout (Hero, Card, Sidebar...). Always provided: the
+    // layout decides which components exist.
+    PAGE_CONTENT: {
+        code: 'PAGE_CONTENT',
+        label: 'Page Content',
+        featureFlag: null
     }
 });
 

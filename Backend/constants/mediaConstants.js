@@ -134,6 +134,16 @@ const IMAGE_MODULES = Object.freeze({
         moduleCode: MODULES.BANNERS.code,
         folder: 'banners',
         sizeField: 'sizeOfImageUploadAllowedInBanner'
+    },
+    // Images of the vendor's page content (Hero background, Card image...).
+    // An image still used by a content block can't be deleted on its own
+    // (pageContentService.isMediaInUse).
+    pageContentImage: {
+        key: 'pageContentImage',
+        label: 'Page content image',
+        moduleCode: MODULES.PAGE_CONTENT.code,
+        folder: 'page-content',
+        sizeField: 'sizeOfImageUploadAllowedInPageContent'
     }
 });
 

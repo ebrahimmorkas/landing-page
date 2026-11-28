@@ -1,0 +1,36 @@
+{
+    "extends": "layout1",
+    "theme": {
+        "colors": {
+            "primary": "#E11D48",
+            "accent1": "#FEF3C7"
+        },
+        "fonts": { "heading": "Playfair Display" }
+    },
+    "pages": {
+        "home": {
+            "title": "Example Vendor - Home",
+            "description": "Welcome to Example Vendor."
+        },
+        "about": {
+            "tree": {
+                "id": "about",
+                "type": "column",
+                "gap": "lg",
+                "children": [
+                    { "id": "aboutHero", "type": "component", "component": "Hero", "props": { "height": "sm" } },
+                    { "id": "aboutCard1", "type": "component", "component": "Card", "colors": { "surface": "accent1" } }
+                ]
+            }
+        }
+    },
+    "navigation": {
+        "navbar": [
+            { "label": "Home", "href": "/" },
+            { "label": "Our story", "href": "/about" },
+            { "label": "Highlights", "href": "/#homeTop" },
+            { "label": "Contact", "href": "/contact" },
+            { "label": "Blog", "href": "https://blog.example.com", "newTab": true }
+        ]
+    }
+}

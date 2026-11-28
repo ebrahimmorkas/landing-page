@@ -1,0 +1,107 @@
+{
+    "theme": {
+        "colors": {
+            "primary": "#0D9488",
+            "onPrimary": "#FFFFFF",
+            "background": "#F8FAFC",
+            "surface": "#FFFFFF",
+            "text": "#374151",
+            "textMuted": "#6B7280",
+            "heading": "#111827",
+            "border": "#E5E7EB"
+        },
+        "fonts": { "heading": "Montserrat", "body": "Open Sans" }
+    },
+    "shell": {
+        "id": "page",
+        "type": "column",
+        "gap": "none",
+        "children": [
+            { "id": "footer", "type": "component", "component": "Footer" },
+            {
+                "id": "main",
+                "type": "row",
+                "gap": "lg",
+                "padding": "md",
+                "contained": true,
+                "children": [
+                    {
+                        "id": "content",
+                        "type": "column",
+                        "gap": "lg",
+                        "children": [
+                            { "id": "outlet", "type": "outlet" },
+                            { "id": "navbar", "type": "component", "component": "Navbar" }
+                        ]
+                    },
+                    { "id": "sidebar", "type": "component", "component": "Sidebar", "size": "25%" }
+                ]
+            }
+        ]
+    },
+    "pages": {
+        "home": {
+            "path": "/",
+            "title": "Home",
+            "description": "",
+            "tree": {
+                "id": "home",
+                "type": "column",
+                "gap": "lg",
+                "children": [
+                    { "id": "card1", "type": "component", "component": "Card" },
+                    {
+                        "id": "homeRow",
+                        "type": "row",
+                        "gap": "lg",
+                        "children": [
+                            { "id": "hero1", "type": "component", "component": "Hero", "size": 2 },
+                            { "id": "card2", "type": "component", "component": "Card", "size": 1 }
+                        ]
+                    },
+                    { "id": "hero2", "type": "component", "component": "Hero", "props": { "height": "sm" } }
+                ]
+            }
+        },
+        "about": {
+            "path": "/about",
+            "title": "About us",
+            "description": "",
+            "tree": {
+                "id": "about",
+                "type": "column",
+                "gap": "lg",
+                "children": [
+                    { "id": "aboutHero", "type": "component", "component": "Hero", "props": { "height": "sm" } },
+                    { "id": "aboutCard1", "type": "component", "component": "Card" }
+                ]
+            }
+        },
+        "contact": {
+            "path": "/contact",
+            "title": "Contact us",
+            "description": "",
+            "tree": {
+                "id": "contact",
+                "type": "column",
+                "gap": "lg",
+                "children": [
+                    { "id": "contactDetails", "type": "component", "component": "ContactDetails" }
+                ]
+            }
+        }
+    },
+    "navigation": {
+        "navbar": [
+            { "label": "Home", "href": "/" },
+            { "label": "About us", "href": "/about" },
+            { "label": "Contact us", "href": "/contact" }
+        ],
+        "sidebar": [
+            { "label": "Home", "href": "/" },
+            { "label": "About us", "href": "/about" },
+            { "label": "Contact us", "href": "/contact" }
+        ],
+        "footer": []
+    }
+}

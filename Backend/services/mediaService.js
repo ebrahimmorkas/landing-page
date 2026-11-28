@@ -299,6 +299,14 @@ const isBannerModule = (mediaType, moduleKey) => {
     }
 };
 
+const isPageContentModule = (mediaType, moduleKey) => {
+    try {
+        return mediaType === MEDIA_TYPES.IMAGE && moduleKey === IMAGE_MODULES.pageContentImage.key;
+    } catch (error) {
+        throw error;
+    }
+};
+
 // Keeps other modules in sync when one of their uploads changes.
 const notifyModule = async (event, { vendorId, mediaType, moduleKey, mediaId, actorId }) => {
     try {
@@ -309,6 +317,9 @@ const notifyModule = async (event, { vendorId, mediaType, moduleKey, mediaId, ac
         }
         if (isBannerModule(mediaType, moduleKey) && event === 'replaced') {
             await require('./bannerService').onBannerMediaReplaced(vendorId);
+        }
+        if (isPageContentModule(mediaType, moduleKey) && event === 'replaced') {
+            await require('./pageContentService').onMediaReplaced(vendorId);
         }
     } catch (error) {
         throw error;
@@ -342,6 +353,9 @@ const isMediaInUse = async (vendorId, mediaType, moduleKey, mediaId) => {
     try {
         if (isBannerModule(mediaType, moduleKey)) {
             return await require('./bannerService').isMediaInUse(vendorId, mediaId);
+        }
+        if (isPageContentModule(mediaType, moduleKey)) {
+            return await require('./pageContentService').isMediaInUse(vendorId, mediaId);
         }
         return false;
     } catch (error) {
