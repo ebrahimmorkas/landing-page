@@ -19,6 +19,6 @@ export const buildContactItems = (settings) => {
       Icon: WhatsAppIcon,
     },
     settings.address && { key: 'address', label: 'Address', value: settings.address, Icon: MapPinIcon },
-    settings.openingHours && { key: 'hours', label: 'Opening hours', value: settings.openingHours, Icon: ClockIcon },
+    settings.openingHours && { key: 'openingHours', label: 'Opening hours', value: settings.openingHours, Icon: ClockIcon },
   ].filter(Boolean);
 };

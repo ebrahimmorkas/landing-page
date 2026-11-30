@@ -1,11 +1,12 @@
 const { LAYOUT_NODE_TYPES, COMPONENTS_BY_KEY, LAYOUT_LIMITS } = require('../constants/layoutConstants');
+const componentDesign = require('./componentDesign');
 
 // Helpers for walking a LayoutMaster (shell + pages[].tree). Used by the
 // services (content nodes, link targets) and by utils/layoutValidator.js.
 // Every walk is iterative and stops at LAYOUT_LIMITS, so a broken document
 // can never recurse without end.
 
-const CONTAINER_TYPES = new Set([LAYOUT_NODE_TYPES.ROW, LAYOUT_NODE_TYPES.COLUMN]);
+const CONTAINER_TYPES = new Set([LAYOUT_NODE_TYPES.ROW, LAYOUT_NODE_TYPES.COLUMN, LAYOUT_NODE_TYPES.GRID]);
 
 const isContainer = (node) => {
     try {
@@ -55,19 +56,27 @@ const listNodes = (layout) => {
     }
 };
 
-// The nodes the vendor fills in (components with hasContent), with a label
-// for the admin panel: [{ nodeId, component, pageKey, pageTitle }].
+// The nodes the vendor fills in (components with hasContent whose design
+// shows at least one of their fields), with a label for the admin panel:
+// [{ nodeId, component, pageKey, pageTitle, fields, requiredFields }].
 const listContentNodes = (layout) => {
     try {
         const pageTitles = new Map((layout?.pages || []).map((page) => [page.key, page.title]));
         return listNodes(layout)
             .filter(({ node }) => node.type === LAYOUT_NODE_TYPES.COMPONENT && COMPONENTS_BY_KEY[node.component]?.hasContent)
-            .map(({ node, pageKey }) => ({
-                nodeId: node.id,
-                component: node.component,
-                pageKey,
-                pageTitle: pageKey === null ? 'Every page' : pageTitles.get(pageKey) || pageKey
-            }));
+            .map(({ node, pageKey }) => {
+                const fields = componentDesign.contentFieldsOf(node);
+                return {
+                    nodeId: node.id,
+                    component: node.component,
+                    pageKey,
+                    pageTitle: pageKey === null ? 'Every page' : pageTitles.get(pageKey) || pageKey,
+                    fields,
+                    requiredFields: componentDesign.requiredFieldsOf(node, fields)
+                };
+            })
+            // A design that shows none of the vendor's fields leaves nothing to fill in.
+            .filter((node) => node.fields.length > 0);
     } catch (error) {
         throw error;
     }

@@ -36,10 +36,15 @@ const checkLink = (link, key, errors) => {
   }
 };
 
-// Same rules as the backend; messages keyed like the backend's field paths.
-const validate = (fields, values) => {
+const isEmpty = (value) => value === null || value === undefined || (typeof value === 'string' ? !value.trim() : Array.isArray(value) && value.length === 0);
+
+// Same rules as the backend (only the fields this section shows); messages
+// keyed like the backend's field paths. '' = form-level error.
+const validate = (fields, values, requiredFields) => {
   const errors = {};
-  fields.forEach(({ name, type, required, max }) => {
+  if (fields.every(({ name }) => isEmpty(values[name]))) errors[''] = 'Fill in at least one field.';
+  fields.forEach(({ name, type, max }) => {
+    const required = requiredFields.includes(name);
     const value = values[name];
     if (type === 'text' || type === 'textarea') {
       const text = (value || '').trim();
@@ -67,7 +72,11 @@ const trimLink = (link) => ({ label: link.label.trim(), href: link.href.trim(), 
  * @param {Function} props.onSaved - (savedContent) => void
  */
 const PageContentFormModal = ({ node, limits, canSave, onClose, onSaved }) => {
-  const fields = CONTENT_FIELDS[node.component] || [];
+  // Every field is loaded and sent back (a field the design doesn't show
+  // keeps its value); only the ones the design shows are on the form.
+  const allFields = CONTENT_FIELDS[node.component] || [];
+  const fields = node.fields ? allFields.filter(({ name }) => node.fields.includes(name)) : allFields;
+  const requiredFields = node.requiredFields || [];
   const [values, setValues] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [errors, setErrors] = useState({});
@@ -79,7 +88,7 @@ const PageContentFormModal = ({ node, limits, canSave, onClose, onSaved }) => {
   useEffect(() => {
     let isCurrent = true;
     pageContentApi.get(node.nodeId).then(
-      (content) => isCurrent && setValues(toFormValues(fields, content.data)),
+      (content) => isCurrent && setValues(toFormValues(allFields, content.data)),
       (err) => isCurrent && setLoadError(err?.message || 'This section could not be loaded.'),
     );
     return () => {
@@ -120,14 +129,15 @@ const PageContentFormModal = ({ node, limits, canSave, onClose, onSaved }) => {
 
   const handleSave = async () => {
     setFormError('');
-    const nextErrors = validate(fields, values);
+    const { '': formLevelError, ...nextErrors } = validate(fields, values, requiredFields);
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) return;
+    if (formLevelError) setFormError(formLevelError);
+    if (formLevelError || Object.keys(nextErrors).length > 0) return;
 
     setIsSaving(true);
     try {
       const data = {};
-      for (const { name, type } of fields) {
+      for (const { name, type } of allFields) {
         const value = values[name];
         if (type === 'image') {
           try {
@@ -160,7 +170,8 @@ const PageContentFormModal = ({ node, limits, canSave, onClose, onSaved }) => {
   const disabled = !canSave || isSaving;
   const linkErrors = (key) => ({ label: errors[`${key}.label`], href: errors[`${key}.href`] });
 
-  const renderField = ({ name, type, label, required, max, placeholder, helperText }) => {
+  const renderField = ({ name, type, label, max, placeholder, helperText }) => {
+    const required = requiredFields.includes(name);
     const id = `pc-${node.nodeId}-${name}`;
     const value = values[name];
     switch (type) {

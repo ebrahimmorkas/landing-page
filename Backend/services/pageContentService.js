@@ -87,6 +87,37 @@ const withImages = (component, data, images, isAdmin) => {
     }
 };
 
+const isEmptyValue = (value) => {
+    try {
+        return value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0);
+    } catch (error) {
+        throw error;
+    }
+};
+
+const fieldLabel = (field) => {
+    try {
+        return `${field.charAt(0).toUpperCase()}${field.slice(1)}`;
+    } catch (error) {
+        throw error;
+    }
+};
+
+// The fields the node's design shows: the required ones are filled in, and
+// at least one has a value (empty content would show nothing).
+const checkRequiredFields = (contentNode, data) => {
+    try {
+        const missing = contentNode.requiredFields.find((field) => isEmptyValue(data?.[field]));
+        if (missing) return common.returnResult(false, 400, `${fieldLabel(missing)} is required.`);
+        if (contentNode.fields.every((field) => isEmptyValue(data?.[field]))) {
+            return common.returnResult(false, 400, 'Fill in at least one field.');
+        }
+        return common.returnResult(true, 200, 'Required fields are filled in');
+    } catch (error) {
+        throw error;
+    }
+};
+
 // Checks the vendor's links point at a page / section of their layout, and
 // the images are their own active page-content uploads.
 const checkContent = async (vendorId, layout, contentNode, component, data) => {
@@ -221,6 +252,8 @@ const saveContent = async (vendorId, nodeId, { component, data }, actorId) => {
         if (contentNode.component !== component) {
             return common.returnResult(false, 400, `This section is a ${contentNode.component}, not a ${component}. Reload the page.`);
         }
+        const required = checkRequiredFields(contentNode, data);
+        if (!required.isSuccess) return required;
 
         const [check, existing] = await Promise.all([
             checkContent(vendorId, layout, contentNode, component, data),

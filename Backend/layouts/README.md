@@ -26,6 +26,7 @@ The vendor fills in the content of the sections (Hero, Card, Sidebar) in the adm
     "colors": { "primary": "#E11D48", "accent1": "#FEF3C7" },
     "fonts": { "heading": "Playfair Display", "body": "Inter" }
   },
+  "designs": { ... },                            // the layout inside components (see below)
   "shell": { ... },                              // shown on every page; replaces the template's
   "pages": {
     "home":  { "title": "Acme - Home" },          // merged with the template's page
@@ -40,7 +41,7 @@ The vendor fills in the content of the sections (Hero, Card, Sidebar) in the adm
 }
 ```
 
-**Merge rules:** colours and fonts one by one; `shell` as a whole; pages one by one (`null` removes a page, a given `tree` replaces the template's tree); menus one by one. Colours or fonts nobody sets use the platform defaults.
+**Merge rules:** colours and fonts one by one; designs one by one (`null` removes one); `shell` as a whole; pages one by one (`null` removes a page, a given `tree` replaces the template's tree); menus one by one. Colours or fonts nobody sets use the platform defaults.
 
 ### Theme
 
@@ -69,12 +70,86 @@ Fonts: Inter, Poppins, Roboto, Open Sans, Lato, Montserrat, Nunito, Raleway, Lor
 ```
 
 - `id` - unique across the shell and **every** page; links use it (`/about#team`) and the vendor's content is saved under it. Renaming an id loses the link to its content (the old content is kept, just not shown).
-- `type` - `row` (side by side; stacked on phones), `column` (one below another), `component`, `outlet`.
+- `type` - `row` (side by side; stacked on phones), `column` (one below another), `grid` (`columns` 1-6 from tablets up, one column on phones), `component`, `outlet`.
 - `component` - `Navbar`, `Sidebar`, `Hero`, `Card`, `Footer`, `ContactDetails`, `BannerSlider`, `AnnouncementBar`.
-- `props` - Navbar: `sticky` (true/false). Hero: `height` (`sm`, `md`, `lg`, `screen`).
-- `gap` (between children: `none`, `sm`, `md`, `lg`, `xl`), `padding` (inside: `none`, `sm`, `md`, `lg`), `contained` (true = centred maximum width) - rows and columns only.
+- `props` - the component's box (all optional; see *Component options* below).
+- `design` - the layout inside the component: a design name or a design tree (see *Component designs*).
+- Rows / columns / grids: `gap` (between children: `none`, `sm`, `md`, `lg`, `xl`), `padding` (inside: `none`, `sm`, `md`, `lg`), `contained` (true = centred maximum width), `align` (children across: `start`, `center`, `end`, `stretch`), `justify` (children along: `start`, `center`, `end`, `between`), `border` (`none`, `top`, `bottom`, `all`); rows also `stack` (false = stay side by side on phones); grids `columns`.
+- `hideOn` - any node: `mobile` or `desktop`.
 - `size` - width inside a row: a share `1`-`12` or a percentage `"25%"`.
 - `colors` - overrides for this node and its children: `{ "surface": "accent1" }` or `{ "surface": "#FEF3C7" }`.
+
+### Component options (`props`)
+
+Every option is optional; the defaults give the standard look.
+
+| Component | Options (default) |
+|---|---|
+| Navbar | `sticky` (false), `contained` (true), `padding` (sm = height), `border` (true, line below), `shadow` (false), `rounded` (false) |
+| Sidebar | `sticky` (true, from tablets up), `padding` (md), `border` (true), `shadow` (true), `rounded` (true) |
+| Hero | `height` (md: `sm`, `md`, `lg`, `screen`), `padding` (lg), `border` (false), `shadow` (true), `rounded` (true) |
+| Card | `padding` (none - the design adds its own), `border`, `shadow`, `rounded` (all true) |
+| Footer | `contained` (true), `padding` (lg), `border` (true, line above), `shadow`, `rounded` (false) |
+| ContactDetails | `padding` (none), `border`, `shadow`, `rounded` (false) |
+| BannerSlider, AnnouncementBar | none |
+
+### Component designs (the layout inside a component)
+
+A design places a component's **parts** with the same `row` / `column` / `grid` containers as the page (no ids needed). Put only the parts you want - a part left out is not shown, and the vendor isn't asked for its content.
+
+```jsonc
+// A card with the image on the left and the text on the right:
+{ "type": "row", "gap": "lg", "align": "center", "children": [
+    { "type": "part", "part": "image", "size": 1, "ratio": "square", "rounded": true },
+    { "type": "column", "gap": "sm", "size": 2, "children": [
+        { "type": "part", "part": "title", "textSize": "2xl" },
+        { "type": "part", "part": "description" },
+        { "type": "part", "part": "button", "buttonStyle": "solid" }
+    ] }
+] }
+```
+
+Three ways to give a component its design:
+
+1. **On the node** - `"design": { ...tree... }` (only this node).
+2. **By name** - define it once in `designs` and use `"design": "cardSide"` on any node:
+   ```jsonc
+   "designs": {
+     "cardSide": { "component": "Card", "props": { "padding": "md" }, "tree": { ... } },
+     "heroLeft": { "component": "Hero", "default": true, "tree": { ... } }
+   }
+   ```
+   `props` here are defaults for the nodes using the design (a node's own `props` win).
+3. **As the default** - `"default": true` (one per component): every node of that component without its own `design` uses it.
+
+Nothing given = the built-in design (the standard look). In a design row, a child without `size` takes only the width it needs (in page rows, children share the width equally). `layouts/vendors/example-vendor.json` uses all three.
+
+**Parts:**
+
+| Component | Parts |
+|---|---|
+| Navbar | `brand` (logo + name), `logo`, `name`, `links` (on phones: a menu button) |
+| Sidebar | `brand`, `logo`, `name`, `text` (vendor), `links` |
+| Hero | `heading`, `subheading`, `buttons`, `image` (vendor). Without an `image` part the image is the background. |
+| Card | `image`, `title`, `description`, `button` (vendor) |
+| Footer | `brand`, `logo`, `name`, `social`, `contact` (all contact details as a list), `links`, `copyright` |
+| ContactDetails | `phone`, `email`, `whatsapp`, `address`, `openingHours`, `social` |
+
+**Part options** (all optional; each part only once per design):
+
+| Option | Parts | Values |
+|---|---|---|
+| `align` | all | `left`, `center`, `right` |
+| `size`, `colors`, `hideOn` | all | as for nodes |
+| `textSize` | text parts (heading, subheading, title, description, text, name, copyright), brand | `xs`, `sm`, `md`, `lg`, `xl`, `2xl`, `3xl`, `4xl` |
+| `ratio` / `fit` / `rounded` | image | `auto`, `square`, `landscape` (4:3), `wide` (16:9), `portrait` (3:4) / `cover`, `contain` / true, false |
+| `logoSize` | brand, logo | `sm`, `md`, `lg`, `xl` |
+| `buttonStyle` / `direction` | buttons, button | `solid`, `outline`, `soft`, `text` / `row`, `column` |
+| `linkStyle` / `direction` / `heading` | links | `plain`, `pill`, `underline` / `row`, `column` / a small title (max 40) |
+| `direction` / `heading` | social, contact | as above |
+| `itemStyle` / `showLabel` | phone, email, whatsapp, address, openingHours | `card`, `plain` / true, false |
+
+Limits per design: 40 nodes, 5 levels deep, 12 children per container; 30 named designs.
 
 ### Pages
 

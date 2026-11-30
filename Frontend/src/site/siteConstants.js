@@ -3,7 +3,10 @@
 export const NODE_TYPES = Object.freeze({
   ROW: 'row',
   COLUMN: 'column',
+  GRID: 'grid',
   COMPONENT: 'component',
+  // Only inside a component's design (componentDesignConstants.js).
+  PART: 'part',
   OUTLET: 'outlet',
 });
 

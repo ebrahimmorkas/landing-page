@@ -1,42 +1,41 @@
-import SiteLink from '../SiteLink';
-import { ArrowRightIcon } from '../icons';
+import DesignTree from '../design/DesignTree';
+import { ButtonsPart, ImagePart, TextPart } from '../design/parts';
+import { boxClasses, designOf, showsAnything } from '../design/designUtils';
+
+const PART_NAMES = ['image', 'title', 'description', 'button'];
 
 /**
- * An image, title, description and an optional button - all entered by the
- * vendor (Page Content). Not shown until the vendor has filled it in.
+ * An image, title, description and a button - entered by the vendor (Page
+ * Content), laid out by the platform owner's design (node.design). Not shown
+ * until something the design shows has been filled in.
  */
-const Card = ({ content }) => {
-  if (!content?.title) return null;
-  const { image, button } = content;
+const Card = ({ node, content }) => {
+  const design = designOf(node, PART_NAMES);
+  const hasValue = {
+    image: !!content?.image?.url,
+    title: !!content?.title,
+    description: !!content?.description,
+    button: !!content?.button?.href,
+  };
+  if (!content || !showsAnything(design, hasValue)) return null;
+
+  const parts = {
+    image: (part) => <ImagePart image={content.image} ratio={part.ratio} fit={part.fit} rounded={part.rounded} />,
+    title: (part) => (
+      <TextPart as="h3" value={content.title} size={part.textSize} fallbackSize="lg" className="font-site-heading font-semibold text-site-heading" />
+    ),
+    description: (part) => (
+      <TextPart value={content.description} size={part.textSize} fallbackSize="sm" className="leading-relaxed text-site-muted" />
+    ),
+    button: (part) =>
+      hasValue.button ? (
+        <ButtonsPart buttons={[content.button]} buttonStyle={part.buttonStyle || 'text'} direction={part.direction} align={part.align} />
+      ) : null,
+  };
 
   return (
-    <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-site-border bg-site-surface shadow-sm transition-shadow hover:shadow-md">
-      {image?.url && (
-        <img
-          src={image.url}
-          alt=""
-          width={image.width || undefined}
-          height={image.height || undefined}
-          loading="lazy"
-          className="aspect-[16/10] w-full object-cover"
-        />
-      )}
-      <div className="flex flex-1 flex-col gap-2 p-5">
-        <h3 className="font-site-heading text-lg font-semibold text-site-heading">{content.title}</h3>
-        {content.description && (
-          <p className="whitespace-pre-line text-sm leading-relaxed text-site-muted">{content.description}</p>
-        )}
-        {button?.href && (
-          <SiteLink
-            href={button.href}
-            newTab={button.newTab}
-            className="mt-auto inline-flex items-center gap-1.5 self-start pt-3 text-sm font-semibold text-site-primary hover:underline"
-          >
-            {button.label}
-            <ArrowRightIcon className="h-4 w-4" />
-          </SiteLink>
-        )}
-      </div>
+    <article className={`flex h-full flex-col bg-site-surface text-site-text transition-shadow hover:shadow-md ${boxClasses(node.props)}`}>
+      <DesignTree node={design} parts={parts} className="flex-1" />
     </article>
   );
 };

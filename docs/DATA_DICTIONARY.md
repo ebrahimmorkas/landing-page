@@ -111,7 +111,7 @@ How one vendor's website looks: theme, the shell shown on every page, the pages 
 | Field | Type | Req | Default | Meaning |
 |---|---|---|---|---|
 | vendorId | ObjectId | ✔ | — | The vendor this layout belongs to. |
-| schemaVersion | Number | ✔ | 1 | Version of this structure (`LAYOUT_SCHEMA_VERSION`). Bumped when old layouts must be migrated (re-applied). |
+| schemaVersion | Number | ✔ | 2 | Version of this structure (`LAYOUT_SCHEMA_VERSION`). Bumped when old layouts must be migrated (re-applied). 2 = component designs and complete props. |
 | template | String (max 50) | | null | The template the layout file extended (`Backend/layouts/templates/<name>.json`). For reference only. |
 | theme.colors | Object (Mixed): colour name -> hex | ✔ | — | Every theme colour: `primary` (buttons, links), `onPrimary` (text on primary), `background` (page), `surface` (cards, navbar, sidebar, footer), `text`, `textMuted`, `heading`, `border` — plus up to 10 extra named colours (e.g. `accent1`) for nodes to use. Missing ones are filled from `DEFAULT_THEME` by apply-layout. |
 | theme.fonts.heading / theme.fonts.body | String (one of `FONT_FAMILIES`) | ✔ | — | Fonts of headings / everything else, loaded from Google Fonts by the website. |
@@ -131,13 +131,19 @@ How one vendor's website looks: theme, the shell shown on every page, the pages 
 | Field | Applies to | Meaning |
 |---|---|---|
 | id | every node | `/^[a-zA-Z][a-zA-Z0-9_-]{0,49}$/`, **unique across the shell and every page**. The element's HTML id (links `#id` scroll to it) and the key of its PageContent. |
-| type | every node | `row` (children side by side, stacked on phones), `column` (one below another), `component`, `outlet` (shell only, exactly once). |
+| type | every node | `row` (children side by side, stacked on phones), `column` (one below another), `grid` (`columns` columns from tablets up, one on phones), `component`, `outlet` (shell only, exactly once). |
 | component | component | `Navbar`, `Sidebar`, `Hero`, `Card`, `Footer`, `ContactDetails`, `BannerSlider`, `AnnouncementBar` (`LAYOUT_COMPONENTS`). Sidebar, Hero and Card have vendor content (PageContent). |
-| props | component | Owner-set options: Navbar `sticky` (Boolean); Hero `height` (`sm`, `md`, `lg`, `screen`). Others have none. |
+| props | component | The component's box, **always complete** (apply-layout fills in `COMPONENT_PROP_DEFAULTS`, then the design's props, then the node's own): `padding`, `border`, `shadow`, `rounded` (Navbar, Sidebar, Hero, Card, Footer, ContactDetails), `contained` (Navbar, Footer), `sticky` (Navbar, Sidebar), `height` (Hero: `sm`, `md`, `lg`, `screen`). BannerSlider and AnnouncementBar have none. |
+| design | component | The layout inside the component, **always a complete tree** (apply-layout resolves the node's own tree, a named design, the layout's default design for the component, or the built-in one; `componentDesignConstants.js`). Nodes: containers `row` / `column` / `grid` (same options as below, no id) and `{ type: "part", part, ...options }`, each part at most once. Parts per component: `COMPONENT_PARTS`. Max 40 nodes, 5 levels. Not on BannerSlider / AnnouncementBar. |
 | children | row, column | 1-24 nodes. |
-| gap | row, column | Space between children: `none`, `sm`, `md` (default), `lg`, `xl`. |
-| padding | row, column | Space inside, around the children: `none` (default), `sm`, `md`, `lg`. |
-| contained | row, column | true = the children stay within a centred maximum width on wide screens. |
+| gap | row, column, grid | Space between children: `none`, `sm`, `md` (default), `lg`, `xl`. |
+| padding | row, column, grid | Space inside, around the children: `none` (default), `sm`, `md`, `lg`. |
+| contained | row, column, grid | true = the children stay within a centred maximum width on wide screens. |
+| align / justify | row, column, grid | Children across (`start`, `center`, `end`, `stretch`) / along (`start`, `center`, `end`, `between`; not grids). |
+| border | row, column, grid | `none`, `top`, `bottom`, `all`. |
+| stack | row | false = stays side by side on phones (default: stacks). |
+| columns | grid | 1-6, required. |
+| hideOn | any node | `mobile` or `desktop`: not shown there. |
 | size | a child of a row | Width in the row: a share 1-12 (2 = twice as wide as 1) or a percentage (`"25%"`). Default: an equal share. Ignored on phones (rows stack). |
 | colors | any node | Colour overrides for the node and its children: `{ <theme colour>: <hex> or <another theme colour name> }`, e.g. `{ "surface": "accent1" }`. |
 
@@ -149,7 +155,7 @@ The vendor's content for one section (layout node) of their website, entered in 
 | vendorId | ObjectId | ✔ | ✔ | — | Vendor that owns the content. |
 | nodeId | String (max 50) | ✔ | ✔ (unique with vendorId, non-deleted) | — | The LayoutMaster node it belongs to. Content of a node no longer in the layout is kept but not shown (apply-layout lists it). |
 | component | String `Sidebar`, `Hero`, `Card` | ✔ | | — | The node's component when saved. Content saved for another component (the layout changed) counts as empty. |
-| data | Object (Mixed) | ✔ | | — | Per component (`pageContentValidations.js`; plain text only): **Hero** `{ heading (1-120), subheading (max 300), image, buttons: [{ label (max 40), href, newTab }] (max 2) }`; **Card** `{ title (1-80), description (max 400), image, button: { label, href, newTab } or null }`; **Sidebar** `{ text (1-500) }`. `image` = id of an active MediaAsset of module `pageContentImage`, or null. `href` as in LayoutMaster navigation; a page / section link must exist in the layout. |
+| data | Object (Mixed) | ✔ | | — | Per component (`pageContentValidations.js`; plain text only). The node's design decides which fields the vendor is asked for (a field whose part isn't in the design isn't; the Hero image always is - it is the background when not placed) and which are required (Hero heading / Card title when shown); at least one shown field must be filled in (checked in `pageContentService`). A node whose design shows none of its fields isn't listed in Page Content. **Hero** `{ heading (max 120), subheading (max 300), image, buttons: [{ label (max 40), href, newTab }] (max 2) }`; **Card** `{ title (max 80), description (max 400), image, button: { label, href, newTab } or null }`; **Sidebar** `{ text (max 500) }`. `image` = id of an active MediaAsset of module `pageContentImage`, or null. `href` as in LayoutMaster navigation; a page / section link must exist in the layout. |
 | mediaIds | [ObjectId] | | ✔ (with vendorId, non-deleted) | [] | Every image id inside `data`, so "is this image in use?" is one indexed query. An image in use can't be deleted on its own (409). Images a save stops using, and images of removed content, are deleted. |
 | *(auditFields)* | | | | | Only A and D. Removing content = soft delete. |
 

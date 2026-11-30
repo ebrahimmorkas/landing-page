@@ -6,16 +6,19 @@
 
 // Bump when the layout structure changes in a way old documents can't be
 // read with, and migrate the saved layouts (re-apply their files).
-const LAYOUT_SCHEMA_VERSION = 1;
+//   2 - component designs (node.design) and complete node.props
+const LAYOUT_SCHEMA_VERSION = 2;
 
 // A node of a layout tree.
 //   row       - children side by side (stacked on phones)
 //   column    - children one below another
+//   grid      - children in a grid of node.columns columns (one column on phones)
 //   component - one component of LAYOUT_COMPONENTS
 //   outlet    - only in the shell: where the current page's tree is shown
 const LAYOUT_NODE_TYPES = Object.freeze({
     ROW: 'row',
     COLUMN: 'column',
+    GRID: 'grid',
     COMPONENT: 'component',
     OUTLET: 'outlet'
 });
@@ -25,17 +28,16 @@ const LAYOUT_NODE_TYPE_VALUES = Object.freeze(Object.values(LAYOUT_NODE_TYPES));
 // Every component a layout may use. `hasContent` = the vendor fills it in
 // (Page Content module, one PageContent document per node); the others show
 // data from elsewhere (CompanySettings, a module, the layout's navigation).
-//   props     - the owner-set options a node of this component may carry
 //   menu      - the layout navigation menu it shows (NAVIGATION_MENUS)
 const LAYOUT_COMPONENTS = Object.freeze({
-    NAVBAR: { key: 'Navbar', label: 'Navbar', hasContent: false, menu: 'navbar', props: ['sticky'] },
-    SIDEBAR: { key: 'Sidebar', label: 'Sidebar', hasContent: true, menu: 'sidebar', props: [] },
-    HERO: { key: 'Hero', label: 'Hero', hasContent: true, menu: null, props: ['height'] },
-    CARD: { key: 'Card', label: 'Card', hasContent: true, menu: null, props: [] },
-    FOOTER: { key: 'Footer', label: 'Footer', hasContent: false, menu: 'footer', props: [] },
-    CONTACT_DETAILS: { key: 'ContactDetails', label: 'Contact details', hasContent: false, menu: null, props: [] },
-    BANNER_SLIDER: { key: 'BannerSlider', label: 'Banner slider', hasContent: false, menu: null, props: [] },
-    ANNOUNCEMENT_BAR: { key: 'AnnouncementBar', label: 'Announcement bar', hasContent: false, menu: null, props: [] }
+    NAVBAR: { key: 'Navbar', label: 'Navbar', hasContent: false, menu: 'navbar' },
+    SIDEBAR: { key: 'Sidebar', label: 'Sidebar', hasContent: true, menu: 'sidebar' },
+    HERO: { key: 'Hero', label: 'Hero', hasContent: true, menu: null },
+    CARD: { key: 'Card', label: 'Card', hasContent: true, menu: null },
+    FOOTER: { key: 'Footer', label: 'Footer', hasContent: false, menu: 'footer' },
+    CONTACT_DETAILS: { key: 'ContactDetails', label: 'Contact details', hasContent: false, menu: null },
+    BANNER_SLIDER: { key: 'BannerSlider', label: 'Banner slider', hasContent: false, menu: null },
+    ANNOUNCEMENT_BAR: { key: 'AnnouncementBar', label: 'Announcement bar', hasContent: false, menu: null }
 });
 
 const LAYOUT_COMPONENT_KEYS = Object.freeze(Object.values(LAYOUT_COMPONENTS).map((component) => component.key));
@@ -46,10 +48,11 @@ const COMPONENTS_BY_KEY = Object.freeze(
     Object.fromEntries(Object.values(LAYOUT_COMPONENTS).map((component) => [component.key, component]))
 );
 
-// Owner-set component options (node.props).
+// Owner-set component options (node.props; which component takes which:
+// COMPONENT_PROP_DEFAULTS in componentDesignConstants.js).
 const HERO_HEIGHTS = Object.freeze(['sm', 'md', 'lg', 'screen']);
 
-// Space between the children of a row / column (default md).
+// Space between the children of a row / column / grid (default md).
 const LAYOUT_GAPS = Object.freeze(['none', 'sm', 'md', 'lg', 'xl']);
 // Space inside a row / column, around its children (default none).
 const LAYOUT_PADDINGS = Object.freeze(['none', 'sm', 'md', 'lg']);
@@ -107,7 +110,7 @@ const NAVIGATION_MENUS = Object.freeze(['navbar', 'sidebar', 'footer']);
 const LAYOUT_LIMITS = Object.freeze({
     MAX_DEPTH: 8,               // rows/columns inside each other
     MAX_NODES: 300,             // nodes of the shell + every page together
-    MAX_CHILDREN: 24,           // children of one row / column
+    MAX_CHILDREN: 24,           // children of one row / column / grid
     MAX_PAGES: 20,
     MAX_LINKS_PER_MENU: 15,
     MAX_EXTRA_COLORS: 10,

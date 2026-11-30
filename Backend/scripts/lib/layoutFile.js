@@ -9,6 +9,10 @@ const { DEFAULT_THEME, NAVIGATION_MENUS } = require('../../constants/layoutConst
 //   {
 //     "extends": "layout1",                       -> layouts/templates/layout1.json
 //     "theme": { "colors": { ... }, "fonts": { "heading": "...", "body": "..." } },
+//     "designs": {                                 -> the layout inside components
+//       "cardSide": { "component": "Card", "default": false, "props": { ... }, "tree": { ... } },
+//       "heroOld": null                            -> removes the template's design
+//     },
 //     "shell": { ...tree with one "outlet" node... },
 //     "pages": {                                   -> in menu order
 //       "home":  { "path": "/", "title": "...", "description": "...", "hideShell": [], "tree": { ... } },
@@ -19,6 +23,7 @@ const { DEFAULT_THEME, NAVIGATION_MENUS } = require('../../constants/layoutConst
 //
 // Merge rules (the file wins over its template):
 //   theme.colors / theme.fonts - per colour / font
+//   designs                    - per design: null removes it, an object replaces it
 //   shell                      - replaced as a whole
 //   pages                      - per page: null removes it, an object is merged
 //                                field by field (a given "tree" replaces the template's)
@@ -55,6 +60,21 @@ const isPlainObject = (value) => {
     }
 };
 
+// Named designs: a design given in the file replaces the template's one of
+// that name; null removes it.
+const mergeDesigns = (base = {}, override = {}) => {
+    try {
+        const result = { ...base };
+        for (const [name, design] of Object.entries(override)) {
+            if (design === null) delete result[name];
+            else result[name] = design;
+        }
+        return result;
+    } catch (error) {
+        throw error;
+    }
+};
+
 const mergePages = (base = {}, override = {}) => {
     try {
         const result = { ...base };
@@ -79,6 +99,7 @@ const mergeLayoutFiles = (base, file) => {
                 colors: { ...(base.theme?.colors || {}), ...(file.theme?.colors || {}) },
                 fonts: { ...(base.theme?.fonts || {}), ...(file.theme?.fonts || {}) }
             },
+            designs: mergeDesigns(base.designs, file.designs),
             shell: file.shell !== undefined ? file.shell : base.shell,
             pages: mergePages(base.pages, file.pages),
             navigation: Object.fromEntries(NAVIGATION_MENUS.map((menu) => [
@@ -98,6 +119,9 @@ const resolveFile = (filePath, seen = []) => {
         if (!isPlainObject(file)) throw new Error(`${filePath} must contain a JSON object.`);
         if (file.pages !== undefined && !isPlainObject(file.pages)) {
             throw new Error(`${filePath}: "pages" must be an object keyed by page name.`);
+        }
+        if (file.designs !== undefined && !isPlainObject(file.designs)) {
+            throw new Error(`${filePath}: "designs" must be an object keyed by design name.`);
         }
         if (!file.extends) return { ...mergeLayoutFiles({}, file), template: null };
 
@@ -127,6 +151,7 @@ const loadLayoutFile = (filePath) => {
                 colors: { ...DEFAULT_THEME.colors, ...resolved.theme.colors },
                 fonts: { ...DEFAULT_THEME.fonts, ...resolved.theme.fonts }
             },
+            designs: resolved.designs,
             shell: resolved.shell,
             pages: Object.entries(resolved.pages).map(([key, page]) => ({ ...page, key })),
             navigation: resolved.navigation

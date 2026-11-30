@@ -1,12 +1,23 @@
 import { useSite } from '../SiteContext';
+import DesignTree from '../design/DesignTree';
+import { ContactItemPart, SocialPart } from '../design/parts';
+import { boxClasses, designOf } from '../design/designUtils';
 import { buildContactItems } from './contactInfo';
 
-/** The vendor's contact details (CompanySettings) as cards - for a contact page. */
-const ContactDetails = () => {
-  const { companySettings } = useSite();
-  const items = buildContactItems(companySettings);
+const PART_NAMES = ['phone', 'email', 'whatsapp', 'address', 'openingHours'];
 
-  if (items.length === 0) {
+/**
+ * The vendor's contact details (CompanySettings) - for a contact page -
+ * laid out by the platform owner's design (node.design): each detail is a
+ * part (phone, email, whatsapp, address, openingHours), plus social icons.
+ */
+const ContactDetails = ({ node }) => {
+  const { companySettings } = useSite();
+  const design = designOf(node, PART_NAMES);
+  const items = Object.fromEntries(buildContactItems(companySettings).map((item) => [item.key, item]));
+  const hasSocial = Object.values(companySettings?.socialLinks || {}).some(Boolean);
+
+  if (Object.keys(items).length === 0 && !hasSocial) {
     return (
       <div className="rounded-2xl border border-site-border bg-site-surface p-8 text-center text-site-muted">
         Contact details will be available soon.
@@ -14,36 +25,19 @@ const ContactDetails = () => {
     );
   }
 
+  const item = (key) => (part) => <ContactItemPart item={items[key]} itemStyle={part.itemStyle} showLabel={part.showLabel !== false} />;
+  const parts = {
+    phone: item('phone'),
+    email: item('email'),
+    whatsapp: item('whatsapp'),
+    address: item('address'),
+    openingHours: item('openingHours'),
+    social: (part) => <SocialPart socialLinks={companySettings?.socialLinks} direction={part.direction} align={part.align} heading={part.heading} />,
+  };
+
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      {items.map(({ key, label, value, href, external, Icon }) => {
-        const body = (
-          <>
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-site-primary/10 text-site-primary">
-              <Icon className="h-5 w-5" />
-            </span>
-            <span className="flex min-w-0 flex-col gap-0.5">
-              <span className="text-xs font-semibold uppercase tracking-wide text-site-muted">{label}</span>
-              <span className="whitespace-pre-line break-words font-medium text-site-heading">{value}</span>
-            </span>
-          </>
-        );
-        const className = 'flex items-start gap-4 rounded-2xl border border-site-border bg-site-surface p-5 shadow-sm';
-        return href ? (
-          <a
-            key={key}
-            href={href}
-            className={`${className} transition-colors hover:border-site-primary`}
-            {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-          >
-            {body}
-          </a>
-        ) : (
-          <div key={key} className={className}>
-            {body}
-          </div>
-        );
-      })}
+    <div className={`text-site-text ${boxClasses(node.props)}`}>
+      <DesignTree node={design} parts={parts} />
     </div>
   );
 };

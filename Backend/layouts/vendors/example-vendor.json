@@ -7,6 +7,38 @@
         },
         "fonts": { "heading": "Playfair Display" }
     },
+    "designs": {
+        "navbarCentred": {
+            "component": "Navbar",
+            "default": true,
+            "props": { "shadow": true },
+            "tree": {
+                "type": "column", "gap": "sm", "align": "center",
+                "children": [
+                    { "type": "part", "part": "brand", "logoSize": "lg", "textSize": "2xl" },
+                    { "type": "part", "part": "links", "linkStyle": "underline" }
+                ]
+            }
+        },
+        "cardSide": {
+            "component": "Card",
+            "props": { "padding": "md", "shadow": false },
+            "tree": {
+                "type": "row", "gap": "lg", "align": "center",
+                "children": [
+                    { "type": "part", "part": "image", "size": 1, "ratio": "square", "rounded": true },
+                    {
+                        "type": "column", "gap": "sm", "size": 2,
+                        "children": [
+                            { "type": "part", "part": "title", "textSize": "2xl" },
+                            { "type": "part", "part": "description" },
+                            { "type": "part", "part": "button", "buttonStyle": "solid" }
+                        ]
+                    }
+                ]
+            }
+        }
+    },
     "pages": {
         "home": {
             "title": "Example Vendor - Home",
@@ -18,8 +50,23 @@
                 "type": "column",
                 "gap": "lg",
                 "children": [
-                    { "id": "aboutHero", "type": "component", "component": "Hero", "props": { "height": "sm" } },
-                    { "id": "aboutCard1", "type": "component", "component": "Card", "colors": { "surface": "accent1" } }
+                    {
+                        "id": "aboutHero", "type": "component", "component": "Hero", "props": { "height": "sm" },
+                        "design": {
+                            "type": "row", "gap": "lg", "align": "center",
+                            "children": [
+                                {
+                                    "type": "column", "gap": "md", "size": 3,
+                                    "children": [
+                                        { "type": "part", "part": "heading", "textSize": "3xl" },
+                                        { "type": "part", "part": "subheading" }
+                                    ]
+                                },
+                                { "type": "part", "part": "image", "size": 2, "ratio": "landscape", "rounded": true }
+                            ]
+                        }
+                    },
+                    { "id": "aboutCard1", "type": "component", "component": "Card", "design": "cardSide", "colors": { "surface": "accent1" } }
                 ]
             }
         }

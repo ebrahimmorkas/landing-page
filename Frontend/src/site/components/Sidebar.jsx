@@ -1,33 +1,45 @@
 import { useSite } from '../SiteContext';
-import SiteLink from '../SiteLink';
+import DesignTree from '../design/DesignTree';
+import { MenuLinks, TextPart } from '../design/parts';
+import { boxClasses, designOf } from '../design/designUtils';
 import Brand from './Brand';
 
-const linkClass = ({ isActive }) =>
-  `block rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-    isActive ? 'bg-site-primary text-site-on-primary' : 'text-site-text hover:bg-site-primary/10 hover:text-site-primary'
-  }`;
+const PART_NAMES = ['brand', 'text', 'links'];
 
 /**
  * Logo + company name (CompanySettings), the vendor's text (Page Content)
- * and the layout's sidebar links (set by the platform owner).
+ * and the layout's sidebar links (platform owner), laid out by the owner's
+ * design (node.design). props.sticky - stays in view while scrolling (md up).
  */
-const Sidebar = ({ content }) => {
+const Sidebar = ({ node, content }) => {
   const { layout } = useSite();
-  const links = layout.navigation?.sidebar || [];
+  const design = designOf(node, PART_NAMES);
+  const props = node.props || {};
+
+  const parts = {
+    brand: (part) => <Brand logoSize={part.logoSize || 'lg'} textSize={part.textSize || 'xl'} />,
+    logo: (part) => <Brand logoSize={part.logoSize || 'lg'} showName={false} />,
+    name: (part) => <Brand showLogo={false} textSize={part.textSize || 'xl'} />,
+    text: (part) => <TextPart value={content?.text} size={part.textSize} fallbackSize="sm" className="leading-relaxed text-site-muted" />,
+    links: (part) => (
+      <MenuLinks
+        links={layout.navigation?.sidebar}
+        linkStyle={part.linkStyle}
+        direction={part.direction || 'column'}
+        align={part.align}
+        heading={part.heading}
+        label="Sidebar"
+      />
+    ),
+  };
 
   return (
-    <aside className="flex h-full flex-col gap-5 rounded-2xl border border-site-border bg-site-surface p-5 shadow-sm md:sticky md:top-24 md:h-auto">
-      <Brand size="lg" />
-      {content?.text && <p className="whitespace-pre-line text-sm leading-relaxed text-site-muted">{content.text}</p>}
-      {links.length > 0 && (
-        <nav aria-label="Sidebar" className="flex flex-col gap-1 border-t border-site-border pt-4">
-          {links.map((link) => (
-            <SiteLink key={`${link.label}-${link.href}`} href={link.href} newTab={link.newTab} nav className={linkClass}>
-              {link.label}
-            </SiteLink>
-          ))}
-        </nav>
-      )}
+    <aside
+      className={`flex h-full flex-col bg-site-surface text-site-text ${boxClasses(props)} ${
+        props.sticky ? 'md:sticky md:top-24 md:h-auto' : ''
+      }`}
+    >
+      <DesignTree node={design} parts={parts} />
     </aside>
   );
 };

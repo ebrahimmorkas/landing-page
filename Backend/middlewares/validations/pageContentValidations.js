@@ -18,22 +18,24 @@ const nodeIdParamSchema = Joi.object({
 const image = objectId().allow(null).default(null).label('Image');
 
 // What the vendor enters per component. Text is plain text (the website
-// never renders it as HTML).
+// never renders it as HTML). Which fields are required depends on the
+// node's design (a heading is required only when the design shows it), so
+// that is checked in pageContentService.
 const CONTENT_SCHEMAS = Object.freeze({
     [LAYOUT_COMPONENTS.HERO.key]: Joi.object({
-        heading: Joi.string().trim().min(1).max(LIMITS.HERO_HEADING_MAX).required().label('Heading'),
+        heading: Joi.string().trim().max(LIMITS.HERO_HEADING_MAX).allow('').default('').label('Heading'),
         subheading: Joi.string().trim().max(LIMITS.HERO_SUBHEADING_MAX).allow('').default('').label('Subheading'),
-        image: image.label('Background image'),
+        image: image.label('Image'),
         buttons: Joi.array().items(link('Button')).max(LIMITS.HERO_BUTTONS_MAX).default([]).label('Buttons')
     }),
     [LAYOUT_COMPONENTS.CARD.key]: Joi.object({
-        title: Joi.string().trim().min(1).max(LIMITS.CARD_TITLE_MAX).required().label('Title'),
+        title: Joi.string().trim().max(LIMITS.CARD_TITLE_MAX).allow('').default('').label('Title'),
         description: Joi.string().trim().max(LIMITS.CARD_DESCRIPTION_MAX).allow('').default('').label('Description'),
         image,
         button: link('Button').allow(null).default(null)
     }),
     [LAYOUT_COMPONENTS.SIDEBAR.key]: Joi.object({
-        text: Joi.string().trim().min(1).max(LIMITS.SIDEBAR_TEXT_MAX).required().label('Text')
+        text: Joi.string().trim().max(LIMITS.SIDEBAR_TEXT_MAX).allow('').default('').label('Text')
     })
 });
 
