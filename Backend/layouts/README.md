@@ -24,7 +24,8 @@ The vendor fills in the content of the sections (Hero, Card, Sidebar) in the adm
   "extends": "layout1",                          // optional: templates/layout1.json
   "theme": {
     "colors": { "primary": "#E11D48", "accent1": "#FEF3C7" },
-    "fonts": { "heading": "Playfair Display", "body": "Inter" }
+    "fonts": { "heading": "Playfair Display", "body": "Inter" },
+    "animation": { "entrance": "fadeUp", "hover": "lift", "speed": "normal", "pageTransition": "fade" }
   },
   "designs": { ... },                            // the layout inside components (see below)
   "shell": { ... },                              // shown on every page; replaces the template's
@@ -41,7 +42,7 @@ The vendor fills in the content of the sections (Hero, Card, Sidebar) in the adm
 }
 ```
 
-**Merge rules:** colours and fonts one by one; designs one by one (`null` removes one); `shell` as a whole; pages one by one (`null` removes a page, a given `tree` replaces the template's tree); menus one by one. Colours or fonts nobody sets use the platform defaults.
+**Merge rules:** colours, fonts and animation settings one by one; designs one by one (`null` removes one); `shell` as a whole; pages one by one (`null` removes a page, a given `tree` replaces the template's tree); menus one by one. Colours or fonts nobody sets use the platform defaults.
 
 ### Theme
 
@@ -76,6 +77,7 @@ Fonts: Inter, Poppins, Roboto, Open Sans, Lato, Montserrat, Nunito, Raleway, Lor
 - `design` - the layout inside the component: a design name or a design tree (see *Component designs*).
 - Rows / columns / grids: `gap` (between children: `none`, `sm`, `md`, `lg`, `xl`), `padding` (inside: `none`, `sm`, `md`, `lg`), `contained` (true = centred maximum width), `align` (children across: `start`, `center`, `end`, `stretch`), `justify` (children along: `start`, `center`, `end`, `between`), `border` (`none`, `top`, `bottom`, `all`); rows also `stack` (false = stay side by side on phones); grids `columns`.
 - `hideOn` - any node: `mobile` or `desktop`.
+- `animate`, `hover` - see *Animations*.
 - `size` - width inside a row: a share `1`-`12` or a percentage `"25%"`.
 - `colors` - overrides for this node and its children: `{ "surface": "accent1" }` or `{ "surface": "#FEF3C7" }`.
 
@@ -85,13 +87,14 @@ Every option is optional; the defaults give the standard look.
 
 | Component | Options (default) |
 |---|---|
-| Navbar | `sticky` (false), `contained` (true), `padding` (sm = height), `border` (true, line below), `shadow` (false), `rounded` (false) |
+| Navbar | `sticky` (false), `contained` (true), `padding` (sm = height), `border` (true, line below), `shadow` (false), `rounded` (false), `onScroll` (none: `none`, `shrink`, `shadow` once the page scrolls) |
 | Sidebar | `sticky` (true, from tablets up), `padding` (md), `border` (true), `shadow` (true), `rounded` (true) |
 | Hero | `height` (md: `sm`, `md`, `lg`, `screen`), `padding` (lg), `border` (false), `shadow` (true), `rounded` (true) |
 | Card | `padding` (none - the design adds its own), `border`, `shadow`, `rounded` (all true) |
 | Footer | `contained` (true), `padding` (lg), `border` (true, line above), `shadow`, `rounded` (false) |
 | ContactDetails | `padding` (none), `border`, `shadow`, `rounded` (false) |
-| BannerSlider, AnnouncementBar | none |
+| BannerSlider | `transition` (slide: `slide`, `fade`, `zoom`), `interval` (6: seconds per banner, 3-15) |
+| AnnouncementBar | `mode` (rotate: `rotate` = one at a time, `scroll` = a moving line) |
 
 ### Component designs (the layout inside a component)
 
@@ -148,8 +151,37 @@ Nothing given = the built-in design (the standard look). In a design row, a chil
 | `linkStyle` / `direction` / `heading` | links | `plain`, `pill`, `underline` / `row`, `column` / a small title (max 40) |
 | `direction` / `heading` | social, contact | as above |
 | `itemStyle` / `showLabel` | phone, email, whatsapp, address, openingHours | `card`, `plain` / true, false |
+| `animate` | all parts and design containers | see *Animations* |
 
 Limits per design: 40 nodes, 5 levels deep, 12 children per container; 30 named designs.
+
+### Animations
+
+Only you set them; the vendor can't change them. Four kinds:
+
+**1. Whole website** (`theme.animation`, every key optional):
+
+| Key | Values (default) | Meaning |
+|---|---|---|
+| `entrance` | `none`, `fadeIn`, `fadeUp` (default), `fadeDown`, `slideLeft`, `slideRight`, `zoomIn`, `zoomOut`, `flipUp` | How Sidebar, Hero, Card, Footer, ContactDetails and BannerSlider appear when they scroll into view (unless the node says otherwise). Navbar and AnnouncementBar only animate when their node asks. |
+| `hover` | `none`, `lift` (default), `grow`, `glow`, `zoomImage` | What Cards do under the mouse (unless the node says otherwise). |
+| `speed` | `fast`, `normal` (default), `slow` | Speed of every animation without its own. |
+| `pageTransition` | `none`, `fade` (default), `fadeUp` | Going from one page to another. |
+
+**2. One node** - any node, or a part / container in a design:
+
+```jsonc
+"animate": { "type": "slideLeft", "speed": "slow", "delay": 200 }   // delay: 0-2000 ms
+"animate": "none"                                                   // no animation
+"animate": { "type": "none", "stagger": true }                      // row / column / grid: its children appear one after another
+"hover": "glow"                                                      // components only: none, lift, grow, glow, zoomImage
+```
+
+**3. Component behaviour** - in `props`: Navbar `onScroll`, BannerSlider `transition` / `interval`, AnnouncementBar `mode` (see *Component options*).
+
+**4. Page change** - `theme.animation.pageTransition`.
+
+Every animation runs once (when the section first scrolls into view), and none run for visitors whose device asks for reduced motion.
 
 ### Pages
 

@@ -5,17 +5,18 @@
             "primary": "#E11D48",
             "accent1": "#FEF3C7"
         },
-        "fonts": { "heading": "Playfair Display" }
+        "fonts": { "heading": "Playfair Display" },
+        "animation": { "entrance": "zoomIn", "hover": "glow", "speed": "slow", "pageTransition": "fadeUp" }
     },
     "designs": {
         "navbarCentred": {
             "component": "Navbar",
             "default": true,
-            "props": { "shadow": true },
+            "props": { "shadow": true, "onScroll": "shrink" },
             "tree": {
                 "type": "column", "gap": "sm", "align": "center",
                 "children": [
-                    { "type": "part", "part": "brand", "logoSize": "lg", "textSize": "2xl" },
+                    { "type": "part", "part": "brand", "logoSize": "lg", "textSize": "2xl", "animate": { "type": "fadeDown" } },
                     { "type": "part", "part": "links", "linkStyle": "underline" }
                 ]
             }
@@ -52,6 +53,7 @@
                 "children": [
                     {
                         "id": "aboutHero", "type": "component", "component": "Hero", "props": { "height": "sm" },
+                        "animate": { "type": "fadeIn", "speed": "fast" },
                         "design": {
                             "type": "row", "gap": "lg", "align": "center",
                             "children": [
@@ -62,11 +64,11 @@
                                         { "type": "part", "part": "subheading" }
                                     ]
                                 },
-                                { "type": "part", "part": "image", "size": 2, "ratio": "landscape", "rounded": true }
+                                { "type": "part", "part": "image", "size": 2, "ratio": "landscape", "rounded": true, "animate": { "type": "slideLeft", "delay": 200 } }
                             ]
                         }
                     },
-                    { "id": "aboutCard1", "type": "component", "component": "Card", "design": "cardSide", "colors": { "surface": "accent1" } }
+                    { "id": "aboutCard1", "type": "component", "component": "Card", "design": "cardSide", "hover": "zoomImage", "colors": { "surface": "accent1" } }
                 ]
             }
         }

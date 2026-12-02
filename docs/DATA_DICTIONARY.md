@@ -111,9 +111,10 @@ How one vendor's website looks: theme, the shell shown on every page, the pages 
 | Field | Type | Req | Default | Meaning |
 |---|---|---|---|---|
 | vendorId | ObjectId | ✔ | — | The vendor this layout belongs to. |
-| schemaVersion | Number | ✔ | 2 | Version of this structure (`LAYOUT_SCHEMA_VERSION`). Bumped when old layouts must be migrated (re-applied). 2 = component designs and complete props. |
+| schemaVersion | Number | ✔ | 3 | Version of this structure (`LAYOUT_SCHEMA_VERSION`). Bumped when old layouts must be migrated (re-applied). 2 = component designs and complete props; 3 = animations. |
 | template | String (max 50) | | null | The template the layout file extended (`Backend/layouts/templates/<name>.json`). For reference only. |
 | theme.colors | Object (Mixed): colour name -> hex | ✔ | — | Every theme colour: `primary` (buttons, links), `onPrimary` (text on primary), `background` (page), `surface` (cards, navbar, sidebar, footer), `text`, `textMuted`, `heading`, `border` — plus up to 10 extra named colours (e.g. `accent1`) for nodes to use. Missing ones are filled from `DEFAULT_THEME` by apply-layout. |
+| theme.animation | Object `{ entrance, hover, speed, pageTransition }` | ✔ | `DEFAULT_ANIMATION` | The website's animations (`constants/animationConstants.js`): `entrance` (`ENTRANCE_ANIMATIONS`) and `hover` (`HOVER_EFFECTS`) are what components without their own get (entrance: `ENTRANCE_DEFAULT_COMPONENTS`; hover: `HOVER_DEFAULT_COMPONENTS`) - already applied to the nodes by apply-layout; `speed` (`fast`, `normal`, `slow`); `pageTransition` (`none`, `fade`, `fadeUp`) is used by the website when the page changes. Set only by the platform owner. |
 | theme.fonts.heading / theme.fonts.body | String (one of `FONT_FAMILIES`) | ✔ | — | Fonts of headings / everything else, loaded from Google Fonts by the website. |
 | shell | Object (Mixed): a node tree | ✔ | — | Shown on every page (Navbar, Sidebar, Footer...). Contains exactly one `outlet` node: where the current page's tree is shown. |
 | pages | [Page] (1-20) | ✔ | [] | The website's pages, in the file's order. One must have the path `/`. |
@@ -133,7 +134,7 @@ How one vendor's website looks: theme, the shell shown on every page, the pages 
 | id | every node | `/^[a-zA-Z][a-zA-Z0-9_-]{0,49}$/`, **unique across the shell and every page**. The element's HTML id (links `#id` scroll to it) and the key of its PageContent. |
 | type | every node | `row` (children side by side, stacked on phones), `column` (one below another), `grid` (`columns` columns from tablets up, one on phones), `component`, `outlet` (shell only, exactly once). |
 | component | component | `Navbar`, `Sidebar`, `Hero`, `Card`, `Footer`, `ContactDetails`, `BannerSlider`, `AnnouncementBar` (`LAYOUT_COMPONENTS`). Sidebar, Hero and Card have vendor content (PageContent). |
-| props | component | The component's box, **always complete** (apply-layout fills in `COMPONENT_PROP_DEFAULTS`, then the design's props, then the node's own): `padding`, `border`, `shadow`, `rounded` (Navbar, Sidebar, Hero, Card, Footer, ContactDetails), `contained` (Navbar, Footer), `sticky` (Navbar, Sidebar), `height` (Hero: `sm`, `md`, `lg`, `screen`). BannerSlider and AnnouncementBar have none. |
+| props | component | The component's box, **always complete** (apply-layout fills in `COMPONENT_PROP_DEFAULTS`, then the design's props, then the node's own): `padding`, `border`, `shadow`, `rounded` (Navbar, Sidebar, Hero, Card, Footer, ContactDetails), `contained` (Navbar, Footer), `sticky` (Navbar, Sidebar), `height` (Hero: `sm`, `md`, `lg`, `screen`), `onScroll` (Navbar: `none`, `shrink`, `shadow`), `transition` / `interval` (BannerSlider: `slide`, `fade`, `zoom` / 3-15 seconds), `mode` (AnnouncementBar: `rotate`, `scroll`). |
 | design | component | The layout inside the component, **always a complete tree** (apply-layout resolves the node's own tree, a named design, the layout's default design for the component, or the built-in one; `componentDesignConstants.js`). Nodes: containers `row` / `column` / `grid` (same options as below, no id) and `{ type: "part", part, ...options }`, each part at most once. Parts per component: `COMPONENT_PARTS`. Max 40 nodes, 5 levels. Not on BannerSlider / AnnouncementBar. |
 | children | row, column | 1-24 nodes. |
 | gap | row, column, grid | Space between children: `none`, `sm`, `md` (default), `lg`, `xl`. |
@@ -144,6 +145,8 @@ How one vendor's website looks: theme, the shell shown on every page, the pages 
 | stack | row | false = stays side by side on phones (default: stacks). |
 | columns | grid | 1-6, required. |
 | hideOn | any node | `mobile` or `desktop`: not shown there. |
+| animate | any node but the outlet; design parts and containers too | Entrance animation, **resolved by apply-layout**: `{ type, speed, delay (ms), stagger? }`, left out = none. A component of `ENTRANCE_DEFAULT_COMPONENTS` without its own gets the theme's. `stagger` (containers): the children start one after another (`type` may then be `none`). |
+| hover | component | Hover effect (`lift`, `grow`, `glow`, `zoomImage`), resolved like `animate` (Cards take the theme's); left out = none. |
 | size | a child of a row | Width in the row: a share 1-12 (2 = twice as wide as 1) or a percentage (`"25%"`). Default: an equal share. Ignored on phones (rows stack). |
 | colors | any node | Colour overrides for the node and its children: `{ <theme colour>: <hex> or <another theme colour name> }`, e.g. `{ "surface": "accent1" }`. |
 

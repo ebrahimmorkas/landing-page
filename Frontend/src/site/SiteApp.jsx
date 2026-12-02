@@ -58,7 +58,8 @@ const SiteApp = () => {
 
   return (
     <SiteContext.Provider value={site}>
-      <div style={themeStyle} className="min-h-screen bg-site-background font-site-body text-site-text antialiased">
+      {/* overflow-x-clip: sliding animations never add a sideways scrollbar (and, unlike hidden, keeps sticky working). */}
+      <div style={themeStyle} className="min-h-screen overflow-x-clip bg-site-background font-site-body text-site-text antialiased">
         <Routes>
           {layout.pages.map((page) => (
             <Route key={page.key} path={page.path} element={<SitePage page={page} />} />

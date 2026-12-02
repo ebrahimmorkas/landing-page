@@ -8,7 +8,8 @@ const { DEFAULT_THEME, NAVIGATION_MENUS } = require('../../constants/layoutConst
 // File format (every part optional in a file that "extends" a template):
 //   {
 //     "extends": "layout1",                       -> layouts/templates/layout1.json
-//     "theme": { "colors": { ... }, "fonts": { "heading": "...", "body": "..." } },
+//     "theme": { "colors": { ... }, "fonts": { "heading": "...", "body": "..." },
+//                "animation": { "entrance": "fadeUp", "hover": "lift", "speed": "normal", "pageTransition": "fade" } },
 //     "designs": {                                 -> the layout inside components
 //       "cardSide": { "component": "Card", "default": false, "props": { ... }, "tree": { ... } },
 //       "heroOld": null                            -> removes the template's design
@@ -22,13 +23,13 @@ const { DEFAULT_THEME, NAVIGATION_MENUS } = require('../../constants/layoutConst
 //   }
 //
 // Merge rules (the file wins over its template):
-//   theme.colors / theme.fonts - per colour / font
+//   theme.colors / .fonts / .animation - per colour / font / animation setting
 //   designs                    - per design: null removes it, an object replaces it
 //   shell                      - replaced as a whole
 //   pages                      - per page: null removes it, an object is merged
 //                                field by field (a given "tree" replaces the template's)
 //   navigation                 - per menu (a given menu replaces the template's)
-// Colours or fonts nobody sets come from DEFAULT_THEME.
+// Colours, fonts or animation settings nobody sets come from DEFAULT_THEME.
 
 const TEMPLATES_DIR = path.join(__dirname, '../../layouts/templates');
 const MAX_EXTENDS_DEPTH = 3;
@@ -97,7 +98,8 @@ const mergeLayoutFiles = (base, file) => {
             template: base.template ?? null,
             theme: {
                 colors: { ...(base.theme?.colors || {}), ...(file.theme?.colors || {}) },
-                fonts: { ...(base.theme?.fonts || {}), ...(file.theme?.fonts || {}) }
+                fonts: { ...(base.theme?.fonts || {}), ...(file.theme?.fonts || {}) },
+                animation: { ...(base.theme?.animation || {}), ...(file.theme?.animation || {}) }
             },
             designs: mergeDesigns(base.designs, file.designs),
             shell: file.shell !== undefined ? file.shell : base.shell,
@@ -149,7 +151,8 @@ const loadLayoutFile = (filePath) => {
             template: resolved.template,
             theme: {
                 colors: { ...DEFAULT_THEME.colors, ...resolved.theme.colors },
-                fonts: { ...DEFAULT_THEME.fonts, ...resolved.theme.fonts }
+                fonts: { ...DEFAULT_THEME.fonts, ...resolved.theme.fonts },
+                animation: { ...DEFAULT_THEME.animation, ...resolved.theme.animation }
             },
             designs: resolved.designs,
             shell: resolved.shell,

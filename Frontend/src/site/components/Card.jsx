@@ -34,7 +34,7 @@ const Card = ({ node, content }) => {
   };
 
   return (
-    <article className={`flex h-full flex-col bg-site-surface text-site-text transition-shadow hover:shadow-md ${boxClasses(node.props)}`}>
+    <article className={`flex h-full flex-col bg-site-surface text-site-text ${boxClasses(node.props)}`}>
       <DesignTree node={design} parts={parts} className="flex-1" />
     </article>
   );

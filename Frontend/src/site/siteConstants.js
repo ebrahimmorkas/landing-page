@@ -41,3 +41,12 @@ export const HEX_COLOR_PATTERN = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 export const COLOR_NAME_PATTERN = /^[a-z][a-zA-Z0-9]{0,29}$/;
 export const SIZE_PERCENT_PATTERN = /^([1-9]|[1-9][0-9]|100)%$/;
 export const EXTERNAL_LINK_PATTERN = /^(https?:|mailto:|tel:)/i;
+
+// Animations (Backend/constants/animationConstants.js). The keyframes and
+// hover effects are in src/index.css.
+export const ANIMATION_NONE = 'none';
+// node.animate.speed -> milliseconds.
+export const ANIMATION_DURATIONS = Object.freeze({ fast: 400, normal: 700, slow: 1100 });
+// animate.stagger: each child starts this much after the one before (up to MAX_STAGGERED children).
+export const STAGGER_STEP_MS = 120;
+export const MAX_STAGGERED = 12;

@@ -45,7 +45,7 @@ const Hero = ({ node, content }) => {
 
   return (
     <div
-      className={`relative flex h-full w-full bg-site-primary text-site-on-primary ${HEIGHTS[props.height] || HEIGHTS.md} ${boxClasses(props, { withPadding: false })}`}
+      className={`relative flex h-full w-full overflow-hidden bg-site-primary text-site-on-primary ${HEIGHTS[props.height] || HEIGHTS.md} ${boxClasses(props, { withPadding: false })}`}
     >
       {background && (
         <>

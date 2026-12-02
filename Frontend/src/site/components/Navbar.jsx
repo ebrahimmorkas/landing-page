@@ -5,10 +5,14 @@ import DesignTree from '../design/DesignTree';
 import { MenuLinks } from '../design/parts';
 import { boxClasses, designOf } from '../design/designUtils';
 import { CloseIcon, MenuIcon } from '../icons';
+import useScrolled from '../animation/useScrolled';
+import { ANIMATION_NONE } from '../siteConstants';
 import Brand from './Brand';
 
 const PART_NAMES = ['brand', 'links'];
 const PADDINGS_Y = Object.freeze({ none: 'py-0', sm: 'py-3', md: 'py-4', lg: 'py-6' });
+// props.onScroll = 'shrink': the bar's height once the page is scrolled.
+const SHRUNK_PADDING_Y = 'py-1.5';
 
 const mobileLinkClass = ({ isActive }) =>
   `block rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
@@ -19,8 +23,9 @@ const mobileLinkClass = ({ isActive }) =>
  * Logo / company name (CompanySettings) and the layout's navbar links
  * (platform owner), laid out by the owner's design (node.design). On phones
  * the links part becomes a menu button and the links open below the bar.
- * props: sticky (stays at the top), contained (centred maximum width),
- * padding (height), border (line below), shadow, rounded.
+ * props: sticky (stays at the top - LayoutNode makes its wrapper sticky),
+ * contained (centred maximum width), padding (height), border (line below),
+ * shadow, rounded, onScroll (none | shrink | shadow once the page scrolls).
  */
 const Navbar = ({ node }) => {
   const { layout } = useSite();
@@ -29,6 +34,8 @@ const Navbar = ({ node }) => {
   const design = designOf(node, PART_NAMES);
   const props = node.props || {};
   const close = () => setIsOpen(false);
+  const isScrolled = useScrolled(!!props.onScroll && props.onScroll !== ANIMATION_NONE);
+  const paddingY = isScrolled && props.onScroll === 'shrink' ? SHRUNK_PADDING_Y : PADDINGS_Y[props.padding] || PADDINGS_Y.sm;
 
   const parts = {
     brand: (part) => <Brand logoSize={part.logoSize} textSize={part.textSize} />,
@@ -55,12 +62,14 @@ const Navbar = ({ node }) => {
 
   return (
     <header
-      className={`w-full bg-site-surface/95 text-site-text backdrop-blur ${props.border ? 'border-b border-site-border' : ''} ${boxClasses(
-        props,
-        { withBorder: false, withPadding: false },
-      )} ${props.sticky ? 'sticky top-0 z-40' : 'relative'}`}
+      className={[
+        'relative w-full bg-site-surface/95 text-site-text backdrop-blur transition-shadow duration-300',
+        props.border ? 'border-b border-site-border' : '',
+        boxClasses(props, { withBorder: false, withPadding: false }),
+        isScrolled && props.onScroll === 'shadow' ? 'shadow-md' : '',
+      ].join(' ')}
     >
-      <div className={`px-4 md:px-6 ${PADDINGS_Y[props.padding] || PADDINGS_Y.sm} ${props.contained ? 'mx-auto max-w-7xl' : ''}`}>
+      <div className={`px-4 transition-[padding] duration-300 md:px-6 ${paddingY} ${props.contained ? 'mx-auto max-w-7xl' : ''}`}>
         <DesignTree node={design} parts={parts} />
       </div>
       {isOpen && links.length > 0 && (

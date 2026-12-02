@@ -58,6 +58,14 @@ const layoutMasterSchema = new mongoose.Schema({
         fonts: {
             heading: { type: String, required: true },
             body: { type: String, required: true }
+        },
+        // The website's animations (animationConstants.js): defaults for
+        // components without their own, and the page change.
+        animation: {
+            entrance: { type: String, required: true },
+            hover: { type: String, required: true },
+            speed: { type: String, required: true },
+            pageTransition: { type: String, required: true }
         }
     },
     // Shown on every page (Navbar, Footer...). Contains exactly one outlet node.

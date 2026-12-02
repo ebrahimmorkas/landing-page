@@ -50,11 +50,12 @@
                 "type": "column",
                 "gap": "lg",
                 "children": [
-                    { "id": "banners", "type": "component", "component": "BannerSlider" },
+                    { "id": "banners", "type": "component", "component": "BannerSlider", "props": { "transition": "slide", "interval": 6 } },
                     {
                         "id": "homeTop",
                         "type": "row",
                         "gap": "lg",
+                        "animate": { "type": "none", "stagger": true },
                         "children": [
                             { "id": "hero1", "type": "component", "component": "Hero", "size": 2 },
                             {
@@ -87,6 +88,7 @@
                         "id": "aboutCards",
                         "type": "row",
                         "gap": "lg",
+                        "animate": { "type": "none", "stagger": true },
                         "children": [
                             { "id": "aboutCard1", "type": "component", "component": "Card" },
                             { "id": "aboutCard2", "type": "component", "component": "Card" },

@@ -4,10 +4,13 @@
 // only fills in the content. Frontend copy: Frontend/src/site/siteConstants.js
 // (keep in sync).
 
+const { DEFAULT_ANIMATION } = require('./animationConstants');
+
 // Bump when the layout structure changes in a way old documents can't be
 // read with, and migrate the saved layouts (re-apply their files).
 //   2 - component designs (node.design) and complete node.props
-const LAYOUT_SCHEMA_VERSION = 2;
+//   3 - animations (theme.animation, node.animate / node.hover)
+const LAYOUT_SCHEMA_VERSION = 3;
 
 // A node of a layout tree.
 //   row       - children side by side (stacked on phones)
@@ -86,7 +89,9 @@ const DEFAULT_THEME = Object.freeze({
     fonts: Object.freeze({
         heading: 'Poppins',
         body: 'Inter'
-    })
+    }),
+    // animationConstants.js
+    animation: DEFAULT_ANIMATION
 });
 
 // Fonts a theme may use (loaded from Google Fonts by the website).

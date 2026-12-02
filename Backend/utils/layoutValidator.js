@@ -48,12 +48,27 @@ const {
     DESIGN_NAME_PATTERN,
     BUILT_IN_DESIGNS
 } = require('../constants/componentDesignConstants');
+const {
+    ENTRANCE_ANIMATIONS,
+    ANIMATION_NONE,
+    HOVER_EFFECTS,
+    ANIMATION_SPEEDS,
+    PAGE_TRANSITIONS,
+    NAVBAR_SCROLL_EFFECTS,
+    BANNER_TRANSITIONS,
+    ANNOUNCEMENT_MODES,
+    ANIMATION_LIMITS,
+    ENTRANCE_DEFAULT_COMPONENTS,
+    HOVER_DEFAULT_COMPONENTS
+} = require('../constants/animationConstants');
 
 // Checks a complete layout (after the template merge in
 // scripts/lib/layoutFile.js) before `npm run apply-layout` saves it, and
 // resolves every component node: node.design = its complete design tree
 // (inline, named, the layout's default for the component, or the built-in
-// one) and node.props = every option with its value. LayoutMaster has no
+// one), node.props = every option with its value, and node.animate /
+// node.hover = the node's animations (its own, or the theme's for components
+// of ENTRANCE_DEFAULT_COMPONENTS / HOVER_DEFAULT_COMPONENTS; left out = none). LayoutMaster has no
 // routes, so this is the only gate in front of it: a layout that passes here
 // can always be drawn by the website.
 //
@@ -119,8 +134,27 @@ const propsSchema = Joi.object({
     padding: Joi.string().valid(...LAYOUT_PADDINGS),
     border: Joi.boolean().strict(),
     shadow: Joi.boolean().strict(),
-    rounded: Joi.boolean().strict()
+    rounded: Joi.boolean().strict(),
+    onScroll: Joi.string().valid(...NAVBAR_SCROLL_EFFECTS),
+    transition: Joi.string().valid(...BANNER_TRANSITIONS),
+    interval: Joi.number().integer().min(ANIMATION_LIMITS.MIN_BANNER_INTERVAL_SECONDS).max(ANIMATION_LIMITS.MAX_BANNER_INTERVAL_SECONDS),
+    mode: Joi.string().valid(...ANNOUNCEMENT_MODES)
 }).label('props');
+
+// Entrance animation: "none", or { type, speed, delay, stagger }.
+// stagger (containers only): the children appear one after another.
+const animateSchema = Joi.alternatives().try(
+    Joi.string().valid(ANIMATION_NONE),
+    Joi.object({
+        type: Joi.string().valid(...ENTRANCE_ANIMATIONS).required().label('animate.type'),
+        speed: Joi.string().valid(...ANIMATION_SPEEDS).label('animate.speed'),
+        delay: Joi.number().integer().min(0).max(ANIMATION_LIMITS.MAX_DELAY_MS).label('animate.delay'),
+        stagger: Joi.boolean().strict().label('animate.stagger')
+    })
+).label('animate').messages({
+    // Plain words only: Joi reads curly brackets in a message as a template.
+    'alternatives.match': `animate must be "none" or an object with "type" (one of ${ENTRANCE_ANIMATIONS.join(', ')}) and optional "speed", "delay" (0-${ANIMATION_LIMITS.MAX_DELAY_MS} ms) and "stagger"`
+});
 
 const layoutNodeSchema = Joi.object({
     id: Joi.string().pattern(NODE_ID_PATTERN).required().label('id')
@@ -132,6 +166,8 @@ const layoutNodeSchema = Joi.object({
     // true = the children stay within a centred maximum width on wide screens.
     contained: onlyFor(LAYOUT_CONTAINER_TYPES, Joi.boolean().strict()).label('contained'),
     props: onlyFor([LAYOUT_NODE_TYPES.COMPONENT], propsSchema),
+    animate: Joi.when('type', { is: LAYOUT_NODE_TYPES.OUTLET, then: Joi.forbidden(), otherwise: animateSchema }),
+    hover: onlyFor([LAYOUT_NODE_TYPES.COMPONENT], Joi.string().valid(...HOVER_EFFECTS)).label('hover'),
     // The layout inside the component: a named design of `designs`, or a design tree.
     design: onlyFor([LAYOUT_NODE_TYPES.COMPONENT], Joi.alternatives().try(
         Joi.string().pattern(DESIGN_NAME_PATTERN),
@@ -142,6 +178,7 @@ const layoutNodeSchema = Joi.object({
 const designNodeSchema = Joi.object({
     type: Joi.string().valid(...DESIGN_NODE_TYPE_VALUES).required().label('type'),
     part: onlyFor([DESIGN_NODE_TYPES.PART], Joi.string().required()).label('part'),
+    animate: animateSchema,
     ...containerFields(DESIGN_CONTAINER_TYPES, DESIGN_NODE_TYPES.ROW, DESIGN_NODE_TYPES.GRID, DESIGN_LIMITS.MAX_CHILDREN),
     // Containers: cross-axis alignment of the children. Parts: left / center / right.
     align: Joi.when('type', {
@@ -194,6 +231,12 @@ const layoutSchema = Joi.object({
         fonts: Joi.object({
             heading: Joi.string().valid(...FONT_FAMILIES).required().label('theme.fonts.heading'),
             body: Joi.string().valid(...FONT_FAMILIES).required().label('theme.fonts.body')
+        }).required(),
+        animation: Joi.object({
+            entrance: Joi.string().valid(...ENTRANCE_ANIMATIONS).required().label('theme.animation.entrance'),
+            hover: Joi.string().valid(...HOVER_EFFECTS).required().label('theme.animation.hover'),
+            speed: Joi.string().valid(...ANIMATION_SPEEDS).required().label('theme.animation.speed'),
+            pageTransition: Joi.string().valid(...PAGE_TRANSITIONS).required().label('theme.animation.pageTransition')
         }).required()
     }).required(),
     designs: Joi.object().pattern(Joi.string().pattern(DESIGN_NAME_PATTERN), namedDesignSchema)
@@ -270,12 +313,46 @@ const countDesignNodes = (tree) => {
     }
 };
 
+// A node's entrance animation, complete ({ type, speed, delay[, stagger] }),
+// or null for none. `fallback` = the theme's entrance for components that
+// take it when the node gives none.
+const normalizeAnimate = (animate, { animation, isContainer, fallback, label, errors }) => {
+    try {
+        if (animate === ANIMATION_NONE) return null;
+        if (animate === undefined) {
+            return fallback && fallback !== ANIMATION_NONE ? { type: fallback, speed: animation.speed, delay: 0 } : null;
+        }
+        if (animate.stagger !== undefined && !isContainer) errors.push(`${label}: animate.stagger is only for rows, columns and grids.`);
+        if (animate.type === ANIMATION_NONE) {
+            // No animation of its own, but its children may still appear one after another.
+            return animate.stagger ? { type: ANIMATION_NONE, speed: animate.speed || animation.speed, delay: 0, stagger: true } : null;
+        }
+        const result = { type: animate.type, speed: animate.speed || animation.speed, delay: animate.delay || 0 };
+        if (animate.stagger) result.stagger = true;
+        return result;
+    } catch (error) {
+        throw error;
+    }
+};
+
+// A copy of node with key = value, or without the key when value is null.
+const withOptional = (node, key, value) => {
+    try {
+        const copy = { ...node };
+        if (value === null || value === undefined) delete copy[key];
+        else copy[key] = value;
+        return copy;
+    } catch (error) {
+        throw error;
+    }
+};
+
 // ---------------------------------------------------------------------------
 // Designs (the layout inside a component)
 // ---------------------------------------------------------------------------
 
 // Checks one design tree of `component`; returns the normalised tree.
-const normalizeDesign = (root, component, label, colorNames, errors) => {
+const normalizeDesign = (root, component, label, colorNames, errors, animation) => {
     try {
         const parts = COMPONENT_PARTS[component];
         const usedParts = new Set();
@@ -295,8 +372,10 @@ const normalizeDesign = (root, component, label, colorNames, errors) => {
                     return null;
                 }
                 checkColors(value.colors, where, colorNames, errors);
+                const isContainer = value.type !== DESIGN_NODE_TYPES.PART;
+                const resolved = withOptional(value, 'animate', normalizeAnimate(value.animate, { animation, isContainer, fallback: null, label: where, errors }));
 
-                if (value.type === DESIGN_NODE_TYPES.PART) {
+                if (!isContainer) {
                     const kind = parts[value.part];
                     if (!kind) {
                         errors.push(`${where}: ${component} has no part "${value.part}" (parts: ${Object.keys(parts).join(', ')}).`);
@@ -306,16 +385,16 @@ const normalizeDesign = (root, component, label, colorNames, errors) => {
                     usedParts.add(value.part);
                     const allowed = [...COMMON_PART_OPTIONS, ...PART_KIND_OPTIONS[kind]];
                     Object.keys(value)
-                        .filter((option) => option !== 'type' && option !== 'part' && !allowed.includes(option))
-                        .forEach((option) => errors.push(`${where}: part "${value.part}" has no option "${option}" (allowed: ${allowed.join(', ')}).`));
-                    return value;
+                        .filter((option) => !['type', 'part', 'animate'].includes(option) && !allowed.includes(option))
+                        .forEach((option) => errors.push(`${where}: part "${value.part}" has no option "${option}" (allowed: ${allowed.join(', ')}, animate).`));
+                    return resolved;
                 }
 
                 if (depth >= DESIGN_LIMITS.MAX_DEPTH) {
                     errors.push(`${where}: nested deeper than ${DESIGN_LIMITS.MAX_DEPTH} levels.`);
                     return null;
                 }
-                return { ...value, children: value.children.map((child) => visit(child, depth + 1, where)) };
+                return { ...resolved, children: value.children.map((child) => visit(child, depth + 1, where)) };
             } catch (error) {
                 throw error;
             }
@@ -328,14 +407,14 @@ const normalizeDesign = (root, component, label, colorNames, errors) => {
 };
 
 // The layout's named designs, checked: Map(name -> { component, default, props, tree }).
-const normalizeNamedDesigns = (designs, colorNames, errors) => {
+const normalizeNamedDesigns = (designs, colorNames, errors, animation) => {
     try {
         const named = new Map();
         const defaults = new Map();
         for (const [name, entry] of Object.entries(designs)) {
             const label = `designs.${name}`;
             checkProps(entry.component, entry.props, `${label}.props`, errors);
-            const tree = normalizeDesign(entry.tree, entry.component, `${label}.tree`, colorNames, errors);
+            const tree = normalizeDesign(entry.tree, entry.component, `${label}.tree`, colorNames, errors, animation);
             named.set(name, { ...entry, tree, nodeCount: tree ? countDesignNodes(tree) : 0 });
             if (entry.default) {
                 if (defaults.has(entry.component)) {
@@ -359,7 +438,7 @@ const normalizeNamedDesigns = (designs, colorNames, errors) => {
 // 'page "about"'). Returns { tree, count, outlets }.
 const normalizeTree = (root, where, context) => {
     try {
-        const { seenIds, colorNames, designs, errors } = context;
+        const { seenIds, colorNames, designs, errors, animation } = context;
         let count = 0;
         let outlets = 0;
 
@@ -378,7 +457,7 @@ const normalizeTree = (root, where, context) => {
                     else context.usedDesigns.add(node.design);
                 } else if (node.design) {
                     if (!COMPONENT_PARTS[component]) errors.push(`${label}: ${component} has no parts, so it takes no design.`);
-                    else tree = normalizeDesign(node.design, component, `${label} > design`, colorNames, errors);
+                    else tree = normalizeDesign(node.design, component, `${label} > design`, colorNames, errors, animation);
                 }
                 if (!entry && !tree && designs.defaults.has(component)) {
                     const name = designs.defaults.get(component);
@@ -387,6 +466,9 @@ const normalizeTree = (root, where, context) => {
                 }
 
                 const resolved = { ...node, props: { ...COMPONENT_PROP_DEFAULTS[component], ...(entry?.props || {}), ...props } };
+                const hover = node.hover || (HOVER_DEFAULT_COMPONENTS.includes(component) ? animation.hover : ANIMATION_NONE);
+                if (hover === ANIMATION_NONE) delete resolved.hover;
+                else resolved.hover = hover;
                 if (COMPONENT_PARTS[component]) {
                     resolved.design = tree || entry?.tree || BUILT_IN_DESIGNS[component];
                     context.designNodes += tree ? countDesignNodes(tree) : (entry?.nodeCount || countDesignNodes(resolved.design));
@@ -417,15 +499,23 @@ const normalizeTree = (root, where, context) => {
                 seenIds.add(value.id);
                 checkColors(value.colors, label, colorNames, errors);
 
-                if (value.type === LAYOUT_NODE_TYPES.OUTLET) outlets += 1;
-                if (value.type === LAYOUT_NODE_TYPES.COMPONENT) return resolveComponent(value, label);
-                if (!layoutTree.isContainer(value)) return value;
+                if (value.type === LAYOUT_NODE_TYPES.OUTLET) {
+                    outlets += 1;
+                    return value;
+                }
+                const isContainer = layoutTree.isContainer(value);
+                const fallback = value.type === LAYOUT_NODE_TYPES.COMPONENT && ENTRANCE_DEFAULT_COMPONENTS.includes(value.component)
+                    ? animation.entrance
+                    : null;
+                const animated = withOptional(value, 'animate', normalizeAnimate(value.animate, { animation, isContainer, fallback, label, errors }));
+                if (value.type === LAYOUT_NODE_TYPES.COMPONENT) return resolveComponent(animated, label);
+                if (!isContainer) return animated;
 
                 if (depth >= LAYOUT_LIMITS.MAX_DEPTH) {
                     errors.push(`${label}: nested deeper than ${LAYOUT_LIMITS.MAX_DEPTH} levels.`);
                     return value;
                 }
-                return { ...value, children: value.children.map((child) => visit(child, depth + 1, label)) };
+                return { ...animated, children: value.children.map((child) => visit(child, depth + 1, label)) };
             } catch (error) {
                 throw error;
             }
@@ -469,11 +559,12 @@ const validateLayout = (input) => {
 
         // Named designs first: the trees refer to them.
         const treeErrors = [];
-        const designs = normalizeNamedDesigns(rawDesigns, colorNames, treeErrors);
+        const animation = layout.theme.animation;
+        const designs = normalizeNamedDesigns(rawDesigns, colorNames, treeErrors, animation);
 
         // Trees
         const seenIds = new Set();
-        const context = { seenIds, colorNames, designs, errors: treeErrors, usedDesigns: new Set(), designNodes: 0 };
+        const context = { seenIds, colorNames, designs, animation, errors: treeErrors, usedDesigns: new Set(), designNodes: 0 };
         const shell = normalizeTree(layout.shell, 'shell', context);
         if (shell.outlets !== 1) errors.push(`shell: must contain exactly one node of type "outlet" (found ${shell.outlets}).`);
         if (layout.shell.type === LAYOUT_NODE_TYPES.OUTLET) errors.push('shell: the shell itself can\'t be the outlet - put it inside a row or column.');

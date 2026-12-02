@@ -35,23 +35,22 @@ export const PartHeading = ({ children }) =>
 export const TextPart = ({ as: Tag = 'p', value, size, fallbackSize = 'md', className = '' }) =>
   value ? <Tag className={cx('whitespace-pre-line break-words', textSizeClass(size, fallbackSize), className)}>{value}</Tag> : null;
 
-/** An image ({ url, width, height }) with the part's ratio / fit / rounded options. */
+/**
+ * An image ({ url, width, height }) with the part's ratio / fit / rounded
+ * options, in a frame that clips it (the zoomImage hover stays inside).
+ */
 export const ImagePart = ({ image, ratio, fit, rounded, className = '' }) =>
   image?.url ? (
-    <img
-      src={image.url}
-      alt=""
-      width={image.width || undefined}
-      height={image.height || undefined}
-      loading="lazy"
-      className={cx(
-        'block w-full',
-        IMAGE_RATIOS[ratio] || '',
-        fit === 'contain' ? 'object-contain' : 'object-cover',
-        rounded && 'rounded-xl',
-        className,
-      )}
-    />
+    <div className={cx('overflow-hidden', rounded && 'rounded-xl', className)}>
+      <img
+        src={image.url}
+        alt=""
+        width={image.width || undefined}
+        height={image.height || undefined}
+        loading="lazy"
+        className={cx('block w-full', IMAGE_RATIOS[ratio] || '', fit === 'contain' ? 'object-contain' : 'object-cover')}
+      />
+    </div>
   ) : null;
 
 const BUTTON_BASE = 'inline-flex items-center gap-1.5 text-sm font-semibold transition';

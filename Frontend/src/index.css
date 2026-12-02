@@ -22,3 +22,79 @@
   --font-site-heading: var(--site-font-heading);
   --font-site-body: var(--site-font-body);
 }
+
+/*
+ * Website animations (set by the platform owner in the layout; see
+ * Backend/constants/animationConstants.js). Plain CSS: only opacity and
+ * transform move, so the browser animates them smoothly. Visitors whose
+ * device asks for reduced motion get none of them.
+ */
+
+/* Entrance: src/site/animation/ adds data-anim-in when the element scrolls
+   into view. `from` only: each one ends at the element's own style. */
+@keyframes site-fadeIn { from { opacity: 0; } }
+@keyframes site-fadeUp { from { opacity: 0; transform: translateY(28px); } }
+@keyframes site-fadeDown { from { opacity: 0; transform: translateY(-28px); } }
+@keyframes site-slideLeft { from { opacity: 0; transform: translateX(48px); } }
+@keyframes site-slideRight { from { opacity: 0; transform: translateX(-48px); } }
+@keyframes site-zoomIn { from { opacity: 0; transform: scale(0.92); } }
+@keyframes site-zoomOut { from { opacity: 0; transform: scale(1.08); } }
+@keyframes site-flipUp { from { opacity: 0; transform: perspective(900px) rotateX(18deg) translateY(24px); } }
+
+[data-anim]:not([data-anim-in]) { opacity: 0; }
+[data-anim][data-anim-in] {
+  animation-duration: var(--anim-duration, 700ms);
+  animation-delay: var(--anim-delay, 0ms);
+  animation-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1);
+  /* backwards: hidden during the delay, then back to its own style (so
+     hover effects and sticky positioning work afterwards). */
+  animation-fill-mode: backwards;
+}
+[data-anim="fadeIn"][data-anim-in] { animation-name: site-fadeIn; }
+[data-anim="fadeUp"][data-anim-in] { animation-name: site-fadeUp; }
+[data-anim="fadeDown"][data-anim-in] { animation-name: site-fadeDown; }
+[data-anim="slideLeft"][data-anim-in] { animation-name: site-slideLeft; }
+[data-anim="slideRight"][data-anim-in] { animation-name: site-slideRight; }
+[data-anim="zoomIn"][data-anim-in] { animation-name: site-zoomIn; }
+[data-anim="zoomOut"][data-anim-in] { animation-name: site-zoomOut; }
+[data-anim="flipUp"][data-anim-in] { animation-name: site-flipUp; }
+
+/* Page change (theme.animation.pageTransition). */
+@keyframes site-pageFadeUp { from { opacity: 0; transform: translateY(12px); } }
+[data-page-anim="fade"] { animation: site-fadeIn 0.35s ease backwards; }
+[data-page-anim="fadeUp"] { animation: site-pageFadeUp 0.4s ease backwards; }
+
+/* Hover (node.hover) - on a component's wrapper; the shadow goes on the
+   component itself (its first element) so it follows its rounded corners. */
+.site-hover-lift,
+.site-hover-grow { transition: transform 0.25s ease; }
+.site-hover-lift > *,
+.site-hover-glow > * { transition: box-shadow 0.25s ease; }
+.site-hover-lift:hover { transform: translateY(-4px); }
+.site-hover-lift:hover > * { box-shadow: 0 14px 28px -12px rgb(15 23 42 / 0.28); }
+.site-hover-grow:hover { transform: scale(1.025); }
+.site-hover-glow:hover > * {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--site-primary) 40%, transparent),
+    0 10px 24px -12px color-mix(in srgb, var(--site-primary) 60%, transparent);
+}
+.site-hover-zoomImage img { transition: transform 0.6s ease; }
+.site-hover-zoomImage:hover img { transform: scale(1.06); }
+
+/* A one-time fade when content changes in place (announcement rotation). */
+.site-swap { animation: site-fadeIn 0.4s ease backwards; }
+
+/* AnnouncementBar mode "scroll": the list (written twice) moves left forever. */
+@keyframes site-marquee { to { transform: translateX(-50%); } }
+.site-marquee { animation: site-marquee var(--marquee-duration, 30s) linear infinite; }
+.site-marquee:hover { animation-play-state: paused; }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-anim]:not([data-anim-in]) { opacity: 1; }
+  [data-anim],
+  [data-page-anim],
+  .site-swap,
+  .site-marquee { animation: none !important; }
+  .site-hover-lift:hover,
+  .site-hover-grow:hover,
+  .site-hover-zoomImage:hover img { transform: none; }
+}

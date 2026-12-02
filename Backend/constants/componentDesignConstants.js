@@ -106,15 +106,18 @@ const CONTENT_FIELD_RULES = Object.freeze({
 //   contained- content kept within a centred maximum width (full-width bars)
 //   sticky   - stays in view while scrolling (Navbar: at the top; Sidebar: from md up)
 //   height   - Hero minimum height
+//   onScroll - Navbar while the page scrolls: none | shrink | shadow
+//   transition / interval - BannerSlider: slide | fade | zoom, seconds per banner
+//   mode     - AnnouncementBar: rotate (one at a time) | scroll (moving line)
 const COMPONENT_PROP_DEFAULTS = Object.freeze({
-    Navbar: Object.freeze({ sticky: false, contained: true, padding: 'sm', border: true, shadow: false, rounded: false }),
+    Navbar: Object.freeze({ sticky: false, contained: true, padding: 'sm', border: true, shadow: false, rounded: false, onScroll: 'none' }),
     Sidebar: Object.freeze({ sticky: true, padding: 'md', border: true, shadow: true, rounded: true }),
     Hero: Object.freeze({ height: 'md', padding: 'lg', border: false, shadow: true, rounded: true }),
     Card: Object.freeze({ padding: 'none', border: true, shadow: true, rounded: true }),
     Footer: Object.freeze({ contained: true, padding: 'lg', border: true, shadow: false, rounded: false }),
     ContactDetails: Object.freeze({ padding: 'none', border: false, shadow: false, rounded: false }),
-    BannerSlider: Object.freeze({}),
-    AnnouncementBar: Object.freeze({})
+    BannerSlider: Object.freeze({ transition: 'slide', interval: 6 }),
+    AnnouncementBar: Object.freeze({ mode: 'rotate' })
 });
 
 const DESIGN_LIMITS = Object.freeze({
